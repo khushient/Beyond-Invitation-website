@@ -22,7 +22,7 @@ CREATE FUNCTION public.record_website_shopping_snapshot_with_contact(
 DECLARE
   receipt jsonb;
   shopping_session_id uuid;
-  enquiry_time timestamptz;n 
+  enquiry_time timestamptz;
 BEGIN
   -- Validates and serializes the visitor/owner, including identical request retries.
   -- Its advisory locks remain held for the entire wrapper transaction.
