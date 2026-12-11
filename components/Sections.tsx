@@ -126,6 +126,12 @@ export function CelebrationGrid({
 }) {
   const categoryItems = [
     {
+      name: "Bengali Cards",
+      slug: "wedding-card-bengali",
+      image:
+        "https://res.cloudinary.com/dhbevwau9/image/upload/v1794916798/Bengali_Wedding_Cards_Showcase_wm8wi7.png",
+    },
+    {
       name: "Hindu Wedding Cards",
       slug: "wedding-card-hindu",
       image:
@@ -154,12 +160,6 @@ export function CelebrationGrid({
       slug: "shagun-boxes",
       image:
         "https://res.cloudinary.com/dhbevwau9/image/upload/v1794916551/Luxury_Shagun_Gift_Boxes_tv0s1h.png",
-    },
-    {
-      name: "Bengali Cards",
-      slug: "wedding-card-bengali",
-      image:
-        "https://res.cloudinary.com/dhbevwau9/image/upload/v1794916798/Bengali_Wedding_Cards_Showcase_wm8wi7.png",
     },
   ].filter((category) => isStorefrontCollectionVisible(category.slug));
 

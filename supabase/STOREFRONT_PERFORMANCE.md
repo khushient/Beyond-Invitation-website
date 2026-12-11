@@ -69,6 +69,14 @@ revalidates, so switching to the new query may take multiple refresh cycles.
 Existing admin catalogue mutations invalidate the same tag. Monitor server logs
 for the missing-migration warning and query errors during rollout.
 
+For products without photos to be excluded inside the paged database query, apply
+[migrations/20261211_storefront_photos_only.sql](migrations/20261211_storefront_photos_only.sql).
+The application requests `p_photos_only: true`, filtering before totals, facets
+and pagination. Until this migration is installed, the application uses its
+filtered catalogue fallback, so products without photos are still hidden. A
+nonblank primary image or gallery image qualifies; a thumbnail alone does not.
+This migration has not been applied to the hosted database by this change.
+
 ## Rendering and media
 
 - Wedding filters use totals and facet counts for the full collection, including

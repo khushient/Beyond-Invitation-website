@@ -60,7 +60,7 @@ function missingContract(
   ) {
     unavailableUntil.set(resource, Date.now() + 60_000);
     console.warn(
-      "Optimized storefront query is not installed. Apply 20261012_storefront_products.sql.",
+      "Optimized storefront query is not installed. Apply the storefront migrations through 20261211_storefront_photos_only.sql.",
     );
     return true;
   }
@@ -115,7 +115,10 @@ export async function readStorefrontRows(
   if (options.slugs?.length === 0) return [];
   const resource = "v_storefront_products";
   if ((unavailableUntil.get(resource) ?? 0) > Date.now()) return null;
-  let query = getSupabaseServerClient().from(resource).select("*");
+  let query = getSupabaseServerClient()
+    .from(resource)
+    .select("*")
+    .eq("has_photo", true);
   if (HIDDEN_STOREFRONT_SUBJECTS.length) {
     query = query.not(
       "subject_key",
@@ -149,7 +152,10 @@ export async function readStorefrontPage(
 ): Promise<StorefrontPageResult | null> {
   const resource = "storefront_product_page";
   if ((unavailableUntil.get(resource) ?? 0) > Date.now()) return null;
-  let visibleQuery = query;
+  // Older RPC signatures trigger the filtered legacy reader until the photo
+  // migration is installed. Filtering a returned page would leave gaps and
+  // include hidden products in totals and facets.
+  let visibleQuery = { ...query, p_photos_only: true };
   const weddingCardsOnly = query.p_wedding_only || query.p_wedding_collection;
   if (HIDDEN_STOREFRONT_SUBJECTS.length || weddingCardsOnly) {
     const subjects =
@@ -164,7 +170,7 @@ export async function readStorefrontPage(
     // before it calculates totals, facets and page offsets, including when an
     // ERP item category would otherwise override the product's subject.
     visibleQuery = {
-      ...query,
+      ...visibleQuery,
       p_subjects: weddingCardsOnly
         ? subjects.filter((subject) => !isPotliBagProduct({ subject }))
         : subjects,

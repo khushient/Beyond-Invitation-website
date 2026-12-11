@@ -251,16 +251,16 @@ function fakeDatabase(tables, calls) {
   } };
 }
 
-test("shared catalogue excludes unpublished and inactive products and uses only eligible selling website prices", async () => {
+test("shared catalogue excludes unpublished, inactive and photo-less products and uses only eligible selling website prices", async () => {
   const calls = [];
   const row = (id, extra = {}) => ({
     id, item_code: `internal-${id}`, design_no: id, slug: id.toLowerCase(),
     name: `Pastel blue ${id}`, description: "A pastel blue invitation.",
-    price: 9999, mrp: 8888, image_url: null, images: [], videos: [],
+    price: 9999, mrp: 8888, image_url: `/products/${id}.jpg`, images: [], videos: [],
     subject: "Wedding Card", min_order_qty: null, order_multiple: null,
     updated_at: "2026-12-01", ...extra,
   });
-  const rawRows = [row("AC-552"), row("UNPRICED"), row("HIDDEN"), row("INACTIVE")];
+  const rawRows = [row("AC-552"), row("UNPRICED"), row("HIDDEN"), row("INACTIVE"), row("NO-PHOTO", { image_url: null })];
   const items = rawRows.map(row => ({
     id: row.id, show_on_website: row.id !== "HIDDEN", is_active: row.id !== "INACTIVE",
     website_price_list_id: "selling", web_title: null, print_name: null,

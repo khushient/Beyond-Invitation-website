@@ -265,7 +265,7 @@ const readCatalogBrowsePage = unstable_cache(
       total: filtered.length,
     };
   },
-  ["catalogBrowsePage-v5-card-scope", HIDDEN_STOREFRONT_SUBJECTS.join("|")],
+  ["catalogBrowsePage-v6-photos", HIDDEN_STOREFRONT_SUBJECTS.join("|")],
   { revalidate: 60, tags: ["catalogue"] },
 );
 
@@ -368,7 +368,7 @@ const readWeddingCategoryCounts = unstable_cache(
       })),
     };
   },
-  ["weddingCategoryCounts-v3-card-scope", HIDDEN_STOREFRONT_SUBJECTS.join("|")],
+  ["weddingCategoryCounts-v4-photos", HIDDEN_STOREFRONT_SUBJECTS.join("|")],
   { revalidate: 60, tags: ["catalogue"] },
 );
 
@@ -485,7 +485,7 @@ const readWeddingBrowsePage = unstable_cache(
       facets,
     };
   },
-  ["weddingBrowsePage-v10-card-scope", HIDDEN_STOREFRONT_SUBJECTS.join("|")],
+  ["weddingBrowsePage-v11-photos", HIDDEN_STOREFRONT_SUBJECTS.join("|")],
   { revalidate: 60, tags: ["catalogue"] },
 );
 

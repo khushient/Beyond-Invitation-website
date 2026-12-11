@@ -194,7 +194,9 @@ export async function resolveCatalogProducts(
   const resolvedRows = await applyCatalogDetails(
     rows.filter((row) => isStorefrontSubjectVisible(row.subject)),
   );
-  return resolvedRows.map(mapCatalogRowToProduct);
+  return resolvedRows
+    .map(mapCatalogRowToProduct)
+    .filter((product) => product.images.length > 0);
 }
 
 const readCatalogProducts = unstable_cache(
@@ -228,7 +230,7 @@ const readCatalogProducts = unstable_cache(
 
     return products;
   },
-  ["buildErpProductList-v11-visibility", HIDDEN_STOREFRONT_SUBJECTS.join("|")],
+  ["buildErpProductList-v12-photos", HIDDEN_STOREFRONT_SUBJECTS.join("|")],
   { revalidate: 60, tags: ["catalogue"] },
 );
 
@@ -255,7 +257,7 @@ const readCatalogProductBySlug = unstable_cache(
 
     return (await resolveCatalogProducts(data))[0] ?? null;
   },
-  ["catalogProductBySlug-v5-visibility", HIDDEN_STOREFRONT_SUBJECTS.join("|")],
+  ["catalogProductBySlug-v6-photos", HIDDEN_STOREFRONT_SUBJECTS.join("|")],
   { revalidate: 60, tags: ["catalogue"] },
 );
 
@@ -277,14 +279,14 @@ const readCatalogProductsBySlugs = unstable_cache(
     return resolveCatalogProducts(data ?? []);
   },
   [
-    "catalogProductsBySlugs-v2-visibility",
+    "catalogProductsBySlugs-v3-photos",
     HIDDEN_STOREFRONT_SUBJECTS.join("|"),
   ],
   { revalidate: 60, tags: ["catalogue"] },
 );
 
 // The optimized reader filters before pagination. The legacy path resolves
-// prices and paused subjects before slicing whenever either filter is active.
+// prices, photos and paused subjects before slicing.
 const readCatalogProductPage = unstable_cache(
   async (
     offset: number,
@@ -305,44 +307,19 @@ const readCatalogProductPage = unstable_cache(
         nextOffset: optimized.nextOffset,
         total: optimized.total,
       };
-    if (pricedOnly || HIDDEN_STOREFRONT_SUBJECTS.length) {
-      const products = (await readCatalogProducts()).filter(
-        (product) =>
-          !pricedOnly || (Number.isFinite(product.price) && product.price > 0),
-      );
-      const end = offset + PRODUCTS_PER_PAGE;
-      return {
-        products: products.slice(offset, end),
-        nextOffset: end < products.length ? end : null,
-        total: products.length,
-      };
-    }
-    // Get an exact count alongside this page without loading the full catalogue.
-    const { data, error, count } = await getSupabaseServerClient()
-      .from("v_web_products")
-      .select("*", { count: "exact" })
-      .order("updated_at", { ascending: false })
-      .order("id", { ascending: true })
-      .range(offset, offset + PRODUCTS_PER_PAGE - 1)
-      .returns<WebProductRow[]>();
-
-    if (error)
-      throw new Error(`Product catalogue unavailable: ${error.message}`);
-    if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0)
-      throw new Error("Product catalogue returned an invalid product count.");
-
-    const rows = data ?? [];
+    const products = (await readCatalogProducts()).filter(
+      (product) =>
+        !pricedOnly || (Number.isFinite(product.price) && product.price > 0),
+    );
+    const end = offset + PRODUCTS_PER_PAGE;
     return {
-      products: rows.length ? await resolveCatalogProducts(rows) : [],
-      // Advance by source rows, even if an item was unpublished during
-      // enrichment. Advancing by the surviving count would repeat products.
-      nextOffset:
-        offset + PRODUCTS_PER_PAGE < count ? offset + PRODUCTS_PER_PAGE : null,
-      total: count,
+      products: products.slice(offset, end),
+      nextOffset: end < products.length ? end : null,
+      total: products.length,
     };
   },
   [
-    "catalogProductPage-v6-visibility",
+    "catalogProductPage-v7-photos",
     String(PRODUCTS_PER_PAGE),
     HIDDEN_STOREFRONT_SUBJECTS.join("|"),
   ],

@@ -126,7 +126,7 @@ const readProductsByItemCategory = unstable_cache(
     return products.sort(compareWeddingCardProducts);
   },
   [
-    "products-by-item-category-v9-visibility",
+    "products-by-item-category-v10-photos",
     HIDDEN_STOREFRONT_SUBJECTS.join("|"),
   ],
   { revalidate: 60, tags: ["catalogue"] },
@@ -173,7 +173,7 @@ const readItemCategoryProductPage = unstable_cache(
     };
   },
   [
-    "itemCategoryProductPage-v3-visibility",
+    "itemCategoryProductPage-v4-photos",
     String(PRODUCTS_PER_PAGE),
     HIDDEN_STOREFRONT_SUBJECTS.join("|"),
   ],
@@ -227,7 +227,7 @@ const readWeddingCardsWithCategories = unstable_cache(
       .sort(compareWeddingCardProducts);
   },
   [
-    "wedding-cards-with-item-categories-v8-card-scope",
+    "wedding-cards-with-item-categories-v9-photos",
     HIDDEN_STOREFRONT_SUBJECTS.join("|"),
   ],
   { revalidate: 60, tags: ["catalogue"] },
