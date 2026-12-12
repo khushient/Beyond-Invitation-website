@@ -251,7 +251,9 @@ export default function WelcomeEnquiry({
         ) : (
           <>
             <header className={styles.header}>
-              <DialogTitle className={styles.title}>Request a Quote</DialogTitle>
+              <DialogTitle className={styles.title}>
+                Request a Quote
+              </DialogTitle>
             </header>
             <form
               ref={formRef}
@@ -392,7 +394,8 @@ export default function WelcomeEnquiry({
                 </Button>
               </div>
               <p className={styles.privacy}>
-                We&apos;ll use your number to follow up on your enquiry and selected designs.{" "}
+                We&apos;ll use your number to follow up on your enquiry and
+                selected designs.{" "}
                 <Link
                   href="/privacy-policy"
                   onClick={() => onOpenChange(false)}

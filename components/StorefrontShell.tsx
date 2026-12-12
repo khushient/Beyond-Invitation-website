@@ -60,10 +60,55 @@ function StorefrontCart() {
   );
 }
 
+const ENQUIRY_SEEN_KEY = "beyond_invitation_welcome_enquiry_seen";
+
+function recordFirstEnquiryView(): boolean {
+  let savedLocally = false;
+  try {
+    if (window.localStorage.getItem(ENQUIRY_SEEN_KEY) === "1") return false;
+    window.localStorage.setItem(ENQUIRY_SEEN_KEY, "1");
+    savedLocally = window.localStorage.getItem(ENQUIRY_SEEN_KEY) === "1";
+  } catch {
+    // Some browsers allow first-party cookies while local storage is blocked.
+  }
+
+  const marker = `${ENQUIRY_SEEN_KEY}=1`;
+  const hasCookie = () =>
+    document.cookie.split(";").some((part) => part.trim() === marker);
+  try {
+    if (hasCookie()) return false;
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${marker}; Path=/; Max-Age=34560000; SameSite=Lax${secure}`;
+    // Browsers can silently discard cookies. Only open if the visit can be remembered.
+    return savedLocally || hasCookie();
+  } catch {
+    return savedLocally;
+  }
+}
+
+function StorefrontWelcome() {
+  const [isEnquiryOpen, setIsEnquiryOpen] = useState<boolean | null>(null);
+  const checked = useRef(false);
+
+  useEffect(() => {
+    if (checked.current) return;
+    checked.current = true;
+    setIsEnquiryOpen(recordFirstEnquiryView());
+  }, []);
+
+  return (
+    <>
+      <WelcomeEnquiry
+        isOpen={isEnquiryOpen === true}
+        onOpenChange={setIsEnquiryOpen}
+      />
+      {isEnquiryOpen === false && <CookiesConsent />}
+    </>
+  );
+}
+
 export default function StorefrontShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  // The root shell persists during navigation; a new page load opens the form again.
-  const [isEnquiryOpen, setIsEnquiryOpen] = useState(true);
   if (pathname === "/admin" || pathname?.startsWith("/admin/"))
     return <>{children}</>;
   return (
@@ -76,11 +121,7 @@ export default function StorefrontShell({ children }: { children: ReactNode }) {
             <Navbar />
             <main>{children}</main>
             <Footer />
-            <WelcomeEnquiry
-              isOpen={isEnquiryOpen}
-              onOpenChange={setIsEnquiryOpen}
-            />
-            {!isEnquiryOpen && <CookiesConsent />}
+            <StorefrontWelcome />
             <StorefrontCart />
             <EnquiryChatLoader />
           </WishlistProvider>

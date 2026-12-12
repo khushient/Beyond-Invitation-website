@@ -80,7 +80,12 @@ export default function CookieConsent() {
         aria-describedby="cookie-consent-description"
         className={`${styles.notice} ${isOpen ? styles.open : ""}`}
       >
-        <div className={styles.content} tabIndex={0} role="region" aria-label="Cookie information">
+        <div
+          className={styles.content}
+          tabIndex={0}
+          role="region"
+          aria-label="Cookie information"
+        >
           <h2 id="cookie-consent-title" className={styles.title}>
             Your cookie choices
           </h2>
