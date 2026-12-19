@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DeliveryLocation, ShippingSelection } from "@/lib/shipping";
 import type { PaymentAttempt } from "@/lib/payment-attempt";
+import { checkoutAttempt } from "@/lib/checkout-attempt";
 import { BRAND_LOGO } from "@/lib/site-config";
 
 const SCRIPT_SRC = "https://checkout.razorpay.com/v1/checkout.js";
@@ -166,25 +167,41 @@ export function useRazorpayCheckout() {
           );
         }
 
+        const payload = {
+          items: args.items,
+          customer: args.customer,
+          expectedAmountPaise: args.expectedAmountPaise,
+          expectedShippingAmountPaise: args.expectedShippingAmountPaise,
+          service: args.service ?? "standard",
+          ...(args.service === "quick" && args.deliveryLocation
+            ? { deliveryLocation: args.deliveryLocation }
+            : {}),
+          ...(args.service === "quick" && args.deliveryPlaceId
+            ? { deliveryPlaceId: args.deliveryPlaceId }
+            : {}),
+        };
+        const attempt = await checkoutAttempt(
+          JSON.stringify({
+            ...payload,
+            customer: {
+              ...args.customer,
+              email: args.customer?.email?.toLowerCase(),
+            },
+            items: [...args.items].sort((a, b) =>
+              (a.itemCode || a.slug || "").localeCompare(
+                b.itemCode || b.slug || "",
+              ),
+            ),
+          }),
+        );
+        if (!isCurrent()) return reset();
         const orderRes = await fetch("/api/razorpay/order", {
           method: "POST",
           signal: controller.signal,
           headers: {
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({
-            items: args.items,
-            customer: args.customer,
-            expectedAmountPaise: args.expectedAmountPaise,
-            expectedShippingAmountPaise: args.expectedShippingAmountPaise,
-            service: args.service ?? "standard",
-            ...(args.service === "quick" && args.deliveryLocation
-              ? { deliveryLocation: args.deliveryLocation }
-              : {}),
-            ...(args.service === "quick" && args.deliveryPlaceId
-              ? { deliveryPlaceId: args.deliveryPlaceId }
-              : {}),
-          }),
+          body: JSON.stringify({ ...payload, checkoutAttemptId: attempt.id }),
         });
 
         if (!isCurrent()) {
@@ -198,7 +215,14 @@ export function useRazorpayCheckout() {
         }
 
         if (!orderRes.ok) {
-          if (orderRes.status === 409) args.onQuoteChanged?.();
+          if (orderData?.code === "QUOTE_CHANGED") args.onQuoteChanged?.();
+          // A fresh checkout requires an explicit new click after review.
+          if (
+            ["CHECKOUT_EXPIRED", "CHECKOUT_CONFLICT"].includes(orderData?.code)
+          ) {
+            attempt.clear();
+            args.onQuoteChanged?.();
+          }
           throw new Error(orderData?.error || "Couldn't start checkout.");
         }
 
@@ -301,6 +325,7 @@ export function useRazorpayCheckout() {
                 );
               }
 
+              if (!verifyData.paymentPending) attempt.clear();
               // Finish verification after navigation, but do not clear a newer cart
               // or redirect the customer from an abandoned checkout page.
               if (mounted.current)

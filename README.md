@@ -6,7 +6,7 @@ The storefront is built with **Next.js 15**, **React 19**, **TypeScript**, **Tai
 
 Supabase supplies the product catalogue and Selling prices through a public view shared with Samriddhi, along with authentication, wishlists and website orders. Razorpay handles payments. Legacy ERPNext integrations remain for contact leads and referral pricing; checkout no longer creates ERPNext Sales Orders or Payment Entries.
 
-**Website order setup:** Apply [supabase/migrations/20260916_website_orders.sql](supabase/migrations/20260916_website_orders.sql), configure a server-only Supabase secret key and the Razorpay webhook, and restart the app. See [supabase/ORDERS_SETUP.md](supabase/ORDERS_SETUP.md). The migration is required even though the catalogue and authentication already work.
+**Website order setup** requires the [website orders](supabase/migrations/20260916_website_orders.sql) and [checkout attempts](supabase/migrations/20261219_checkout_attempts.sql) migrations, a server-only Supabase key and the Razorpay webhook. Apply each migration once, in order. See [supabase/ORDERS_SETUP.md](supabase/ORDERS_SETUP.md).
 
 **Storefront performance:** Stage 2 adds paginated collections, consolidated product queries and deferred media. Apply [supabase/migrations/20261012_storefront_products.sql](supabase/migrations/20261012_storefront_products.sql) to enable the optimized database path. See [supabase/STOREFRONT_PERFORMANCE.md](supabase/STOREFRONT_PERFORMANCE.md) for rollout and verification.
 
@@ -508,15 +508,15 @@ The browser's stored price must not be treated as authoritative during payment c
 
 Checkout uses Supabase for persistent website orders and Razorpay for payments. Before deploying, follow [supabase/ORDERS_SETUP.md](supabase/ORDERS_SETUP.md) to create the new table, configure the server-only Supabase key and enable the Razorpay webhook.
 
-1. POST /api/razorpay/order validates customer details and resolves cart prices from the Supabase catalogue.
-2. The server saves the cart, delivery details and verified account ID (or null for guests) in public.website_orders with pending payment status.
-3. It creates the Razorpay order using the website order UUID as the receipt, then saves the gateway ID before returning checkout details.
+1. The browser sends a random `checkoutAttemptId` to `POST /api/razorpay/order`. The server validates the customer, resolves catalogue prices and refreshes shipping.
+2. The server claims one pending website order per attempt. A matching retry reuses the saved order and private links. A conflicting request, paid order or expired checkout cannot reopen it.
+3. The website order UUID is the Razorpay receipt. The server saves the gateway ID before returning checkout details and checks Razorpay before retrying.
 4. POST /api/razorpay/verify validates the checkout signature and fetches the payment from Razorpay. Only a captured payment matching the stored order, amount and currency can mark it paid.
 5. POST /api/razorpay/webhook independently verifies the raw-body signature and reconciles payment.captured and order.paid events through the same database function.
 
 The payment update locks the stored row and is safe to repeat. A temporary confirmation failure shows a pending message with the payment reference instead of claiming the order is confirmed. Webhook failures return a non-2xx response so delivery can be retried.
 
-A failed initial database write stops checkout before creating a gateway order. A failed gateway/link operation can leave an unpaid pending website order; it never opens checkout before storage is ready. Orders, customer snapshots and payment references no longer depend on ERPNext. Historical ERPNext orders are not imported.
+Staff can open **Orders → Payment reconciliation** at `/admin/orders/reconciliation` to compare pending, expired, unlinked and paid orders with Razorpay. See [retry and reconciliation procedures](supabase/ORDERS_SETUP.md#checkout-retries-and-expiry).
 
 ## Payment environment
 
@@ -858,7 +858,8 @@ Important application API routes include:
 | `GET /api/wishlist`                | Read the signed-in user's wishlist                  |
 | `POST /api/wishlist`               | Save a product or merge guest selections            |
 | `DELETE /api/wishlist`             | Remove a product from the signed-in user's wishlist |
-| `POST /api/razorpay/order`         | Create Razorpay order and Supabase website order    |
+| `POST /api/razorpay/order`         | Start or resume a checkout attempt                  |
+| `GET /api/admin/orders/reconciliation` | Read-only staff payment comparison             |
 | `POST /api/razorpay/verify`        | Verify payment and fulfil order                     |
 | `POST /api/razorpay/webhook`       | Razorpay webhook fulfilment                         |
 

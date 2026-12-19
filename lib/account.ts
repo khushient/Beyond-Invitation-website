@@ -63,16 +63,16 @@ export function hasEmailIdentity(user: AccountUser): boolean {
 
 export async function fetchRecentWebsiteOrders(client: SupabaseClient, userId: string): Promise<AccountOrder[]> {
   try {
-    const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const now = new Date();
     const { data, error } = await client.from("website_orders")
-      .select("id,created_at,payment_status,amount_paise,currency,items,razorpay_payment_id")
+      .select("id,created_at,checkout_expires_at,payment_status,amount_paise,currency,items,razorpay_payment_id")
       .eq("user_id", userId)
-      .or(`payment_status.eq.paid,and(payment_status.eq.pending,created_at.gte.${cutoff})`)
+      .or(`payment_status.eq.paid,and(payment_status.eq.pending,checkout_expires_at.gt.${now.toISOString()})`)
       .order("created_at", { ascending: false }).limit(10);
     if (error) throw error;
     return (data ?? [])
       .filter((row) => row.payment_status === "paid" ||
-        (row.payment_status === "pending" && Date.parse(row.created_at) >= Date.parse(cutoff)))
+        (row.payment_status === "pending" && Date.parse(row.checkout_expires_at) > now.getTime()))
       .map((row) => {
         // Only presentation fields cross the server/client boundary, including inside JSON items.
         const items = (Array.isArray(row.items) ? row.items : []).map((line) => ({

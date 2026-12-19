@@ -14,8 +14,10 @@ import {
 } from "@/lib/product-quantity";
 import { readStorefrontPage, readStorefrontRows } from "@/lib/storefront-data";
 import {
+  hasStorefrontClassification,
   HIDDEN_STOREFRONT_SUBJECTS,
   isStorefrontSubjectVisible,
+  isWeddingBox,
 } from "@/lib/storefront-availability";
 import {
   selectSimilarProducts,
@@ -128,8 +130,10 @@ export const NON_WEDDING_SUBJECTS = [
 ];
 
 export function isWeddingCardProduct(
-  product: Pick<CatalogProduct, "subject">,
+  product: Pick<CatalogProduct, "subject" | "itemCategory">,
 ): boolean {
+  if (!hasStorefrontClassification(product) || isWeddingBox(product))
+    return false;
   const subject = product.subject.trim().toLowerCase();
   return !NON_WEDDING_SUBJECTS.some((value) => value.toLowerCase() === subject);
 }
@@ -196,7 +200,10 @@ export async function resolveCatalogProducts(
   );
   return resolvedRows
     .map(mapCatalogRowToProduct)
-    .filter((product) => product.images.length > 0);
+    .filter(
+      (product) =>
+        product.images.length > 0 && hasStorefrontClassification(product),
+    );
 }
 
 const readCatalogProducts = unstable_cache(
@@ -230,7 +237,7 @@ const readCatalogProducts = unstable_cache(
 
     return products;
   },
-  ["buildErpProductList-v12-photos", HIDDEN_STOREFRONT_SUBJECTS.join("|")],
+  ["buildErpProductList-v13-classified", HIDDEN_STOREFRONT_SUBJECTS.join("|")],
   { revalidate: 60, tags: ["catalogue"] },
 );
 
@@ -257,7 +264,7 @@ const readCatalogProductBySlug = unstable_cache(
 
     return (await resolveCatalogProducts(data))[0] ?? null;
   },
-  ["catalogProductBySlug-v6-photos", HIDDEN_STOREFRONT_SUBJECTS.join("|")],
+  ["catalogProductBySlug-v7-classified", HIDDEN_STOREFRONT_SUBJECTS.join("|")],
   { revalidate: 60, tags: ["catalogue"] },
 );
 
@@ -279,7 +286,7 @@ const readCatalogProductsBySlugs = unstable_cache(
     return resolveCatalogProducts(data ?? []);
   },
   [
-    "catalogProductsBySlugs-v3-photos",
+    "catalogProductsBySlugs-v4-classified",
     HIDDEN_STOREFRONT_SUBJECTS.join("|"),
   ],
   { revalidate: 60, tags: ["catalogue"] },
@@ -319,7 +326,7 @@ const readCatalogProductPage = unstable_cache(
     };
   },
   [
-    "catalogProductPage-v7-photos",
+    "catalogProductPage-v8-classified",
     String(PRODUCTS_PER_PAGE),
     HIDDEN_STOREFRONT_SUBJECTS.join("|"),
   ],

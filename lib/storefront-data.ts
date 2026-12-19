@@ -60,15 +60,14 @@ function missingContract(
   ) {
     unavailableUntil.set(resource, Date.now() + 60_000);
     console.warn(
-      "Optimized storefront query is not installed. Apply the storefront migrations through 20261211_storefront_photos_only.sql.",
+      "Using the filtered catalogue fallback. Optimized paging requires storefront migrations through 20261219_storefront_classification.sql.",
     );
     return true;
   }
   return false;
 }
 
-// The existing page RPC already filters subjects before pagination and facets.
-// Cache only the narrow subject list so collection scoping needs no DB change.
+// Subject filters are applied before pagination and facets.
 const readVisibleSubjectKeys = unstable_cache(
   async (): Promise<string[] | null> => {
     const resource = "v_storefront_products";
@@ -118,7 +117,12 @@ export async function readStorefrontRows(
   let query = getSupabaseServerClient()
     .from(resource)
     .select("*")
-    .eq("has_photo", true);
+    .eq("has_photo", true)
+    // subject_key is trimmed by the view. Include Unicode spaces that Postgres
+    // may omit from \s so a category must also pass JavaScript's trim().
+    .or(
+      'subject_key.neq."",item_category.match.[^\\s\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]',
+    );
   if (HIDDEN_STOREFRONT_SUBJECTS.length) {
     query = query.not(
       "subject_key",
@@ -152,10 +156,9 @@ export async function readStorefrontPage(
 ): Promise<StorefrontPageResult | null> {
   const resource = "storefront_product_page";
   if ((unavailableUntil.get(resource) ?? 0) > Date.now()) return null;
-  // Older RPC signatures trigger the filtered legacy reader until the photo
-  // migration is installed. Filtering a returned page would leave gaps and
-  // include hidden products in totals and facets.
-  let visibleQuery = { ...query, p_photos_only: true };
+  // Older signatures fall back to the filtered catalogue. Filtering a returned
+  // page would leave gaps and include hidden products in totals and facets.
+  let visibleQuery = { ...query, p_photos_only: true, p_classified_only: true };
   const weddingCardsOnly = query.p_wedding_only || query.p_wedding_collection;
   if (HIDDEN_STOREFRONT_SUBJECTS.length || weddingCardsOnly) {
     const subjects =

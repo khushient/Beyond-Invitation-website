@@ -100,7 +100,11 @@ function backend({ international, domestic } = {}) {
             create: async (input) => {
               calls.payment.push(input);
               return {
-                id: "rzp_order_test",
+                id: "order_test",
+                receipt: input.receipt,
+                notes: input.notes,
+                status: "created",
+                amount_paid: 0,
                 amount: input.amount,
                 currency: input.currency,
               };
@@ -114,10 +118,14 @@ function backend({ international, domestic } = {}) {
       }),
     },
     "@/lib/website-orders": {
+      CheckoutAttemptError: class extends Error {},
+      GATEWAY_RETRY_MS: 60000,
+      ensureCheckoutOpen() {},
       createWebsiteOrder: async (input) => {
         calls.saved.push(input);
         return {
-          id: "website-order",
+          created: true,
+          order: { id: "website-order", created_at: new Date().toISOString(), amount_paise: input.cart.amountPaise, currency: input.cart.currency },
           trackingToken: "tracking-test",
           receiptToken: "receipt-test",
         };
@@ -352,6 +360,7 @@ test("Razorpay still resolves and rechecks Indian orders before creating matchin
     const response = await POST(
       request(
         {
+          checkoutAttemptId: require("node:crypto").randomBytes(32).toString("hex"),
           customer: { ...customer, country },
           items,
           expectedAmountPaise: 115000,

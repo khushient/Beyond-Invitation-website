@@ -1,7 +1,10 @@
 import "server-only";
 
 import { unstable_cache } from "next/cache";
-import { HIDDEN_STOREFRONT_SUBJECTS } from "@/lib/storefront-availability";
+import {
+  HIDDEN_STOREFRONT_SUBJECTS,
+  isWeddingBox,
+} from "@/lib/storefront-availability";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import {
@@ -126,7 +129,7 @@ const readProductsByItemCategory = unstable_cache(
     return products.sort(compareWeddingCardProducts);
   },
   [
-    "products-by-item-category-v10-photos",
+    "products-by-item-category-v11-classified",
     HIDDEN_STOREFRONT_SUBJECTS.join("|"),
   ],
   { revalidate: 60, tags: ["catalogue"] },
@@ -173,7 +176,7 @@ const readItemCategoryProductPage = unstable_cache(
     };
   },
   [
-    "itemCategoryProductPage-v4-photos",
+    "itemCategoryProductPage-v5-classified",
     String(PRODUCTS_PER_PAGE),
     HIDDEN_STOREFRONT_SUBJECTS.join("|"),
   ],
@@ -208,18 +211,21 @@ export async function fetchItemCategoryProductPage(
 
 const readWeddingCardsWithCategories = unstable_cache(
   async (): Promise<CategorizedCatalogProduct[]> => {
-    const [products, categories] = await Promise.all([
-      buildErpProductList(),
-      readPublishedItemCategories(),
-    ]);
+    const products = await buildErpProductList();
+    // Both current catalogue readers already supply the item category.
+    const categories = products.some((product) => product.itemCategory == null)
+      ? await readPublishedItemCategories()
+      : null;
     return products
       .map((product) => ({
         ...product,
-        itemCategory: categories.get(product.catalogId) ?? "",
+        itemCategory:
+          product.itemCategory ?? categories?.get(product.catalogId) ?? "",
       }))
       .filter(
         (product) =>
           !isPotliBagProduct(product) &&
+          !isWeddingBox(product) &&
           (product.itemCategory === "Hindu Wedding Card" ||
             product.itemCategory === "Wedding Card" ||
             isWeddingCardProduct(product)),
@@ -227,7 +233,7 @@ const readWeddingCardsWithCategories = unstable_cache(
       .sort(compareWeddingCardProducts);
   },
   [
-    "wedding-cards-with-item-categories-v9-photos",
+    "wedding-cards-with-item-categories-v10-classified",
     HIDDEN_STOREFRONT_SUBJECTS.join("|"),
   ],
   { revalidate: 60, tags: ["catalogue"] },

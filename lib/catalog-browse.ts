@@ -2,6 +2,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import {
   HIDDEN_STOREFRONT_SUBJECTS,
+  isWeddingBox,
   SHAGUN_ENVELOPES_ENABLED,
 } from "@/lib/storefront-availability";
 import { discountPercent } from "@/types";
@@ -265,7 +266,7 @@ const readCatalogBrowsePage = unstable_cache(
       total: filtered.length,
     };
   },
-  ["catalogBrowsePage-v6-photos", HIDDEN_STOREFRONT_SUBJECTS.join("|")],
+  ["catalogBrowsePage-v7-classified", HIDDEN_STOREFRONT_SUBJECTS.join("|")],
   { revalidate: 60, tags: ["catalogue"] },
 );
 
@@ -353,6 +354,7 @@ const readWeddingCategoryCounts = unstable_cache(
         readStorefrontPage({
           p_limit: 1,
           p_subjects: [...category.subjects],
+          p_wedding_collection: true,
           p_priced_only: category.requiresPrice,
           p_margin_percent: margin,
         }),
@@ -368,7 +370,7 @@ const readWeddingCategoryCounts = unstable_cache(
       })),
     };
   },
-  ["weddingCategoryCounts-v4-photos", HIDDEN_STOREFRONT_SUBJECTS.join("|")],
+  ["weddingCategoryCounts-v5-classified", HIDDEN_STOREFRONT_SUBJECTS.join("|")],
   { revalidate: 60, tags: ["catalogue"] },
 );
 
@@ -396,7 +398,7 @@ const readWeddingBrowsePage = unstable_cache(
         p_margin_percent: margin,
         p_subjects: subjects,
         p_item_category: itemCategory,
-        p_wedding_collection: !collectionType,
+        p_wedding_collection: collectionType !== "boxes",
         p_include_facets: true,
         ...weddingPriceBounds(filters.price),
         ...(pricedOnly ? { p_priced_only: true } : {}),
@@ -447,8 +449,10 @@ const readWeddingBrowsePage = unstable_cache(
     const source =
       collectionType && subjects
         ? (await fetchErpProductsBase())
-            .filter((product) =>
-              subjects.includes(product.subject.trim().toLowerCase()),
+            .filter(
+              (product) =>
+                !isWeddingBox(product) &&
+                subjects.includes(product.subject.trim().toLowerCase()),
             )
             .sort(compareWeddingCardProducts)
         : itemCategory
@@ -485,7 +489,7 @@ const readWeddingBrowsePage = unstable_cache(
       facets,
     };
   },
-  ["weddingBrowsePage-v11-photos", HIDDEN_STOREFRONT_SUBJECTS.join("|")],
+  ["weddingBrowsePage-v12-classified", HIDDEN_STOREFRONT_SUBJECTS.join("|")],
   { revalidate: 60, tags: ["catalogue"] },
 );
 

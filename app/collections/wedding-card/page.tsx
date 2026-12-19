@@ -17,6 +17,8 @@ const SUBJECTS = [
   "Christian Wedding Card",
 ];
 
+const SCOPE = { category: "wedding" as const, subjects: SUBJECTS };
+
 const baseMetadata: Metadata = {
   description:
     "Browse all wedding card designs available at Beyond Invitation, including Hindu, Muslim, Christian and general wedding invitation cards.",
@@ -25,7 +27,7 @@ const baseMetadata: Metadata = {
 type PageProps = { searchParams: Promise<CatalogSearchParams> };
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
-  const { page, pageNumber } = await loadCatalogPage(await searchParams ?? {}, { subjects: SUBJECTS });
+  const { page, pageNumber } = await loadCatalogPage(await searchParams ?? {}, SCOPE);
   const title = `Wedding Cards${pageNumber > 1 ? ` – Page ${pageNumber}` : ""}`;
   const canonical = catalogPagePath("/collections/wedding-card", pageNumber);
   const productImages = getProductPreviewImages(page.products);
@@ -40,7 +42,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
 }
 
 export default async function WeddingCardPage({ searchParams }: PageProps) {
-  const { page, pageNumber } = await loadCatalogPage(await searchParams ?? {}, { subjects: SUBJECTS });
+  const { page, pageNumber } = await loadCatalogPage(await searchParams ?? {}, SCOPE);
 
   return (
     <main className="bg-white">
@@ -62,7 +64,7 @@ export default async function WeddingCardPage({ searchParams }: PageProps) {
             </p>
           </div>
         ) : (
-          <FilterableProductGrid initialPage={page} initialPageNumber={pageNumber} paginationPath="/collections/wedding-card" scope={{ subjects: SUBJECTS }} priorityFirstImage />
+          <FilterableProductGrid initialPage={page} initialPageNumber={pageNumber} paginationPath="/collections/wedding-card" scope={SCOPE} priorityFirstImage />
         )}
       </section>
       <ProductFaq />

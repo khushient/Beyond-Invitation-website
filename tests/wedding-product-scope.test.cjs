@@ -71,6 +71,15 @@ test("wedding card membership excludes Potli Bags while retaining valid invitati
   }
 });
 
+test("wedding card membership requires a classification and excludes boxes by subject or category", () => {
+  const { isWeddingCardProduct } = catalogRules();
+  assert.equal(isWeddingCardProduct({ subject: " ", itemCategory: "\t" }), false);
+  assert.equal(isWeddingCardProduct({ subject: "", itemCategory: "Wedding Cards" }), true);
+  assert.equal(isWeddingCardProduct({ subject: "", itemCategory: "Wedding Box" }), false);
+  assert.equal(isWeddingCardProduct({ subject: "Common", itemCategory: "  WEDDING BOXES " }), false);
+  assert.equal(isWeddingCardProduct({ subject: "Wedding Box", itemCategory: "Wedding Card" }), false);
+});
+
 for (const flag of ["p_wedding_only", "p_wedding_collection"]) {
   test(`${flag} scopes out bags before RPC totals, facets and pagination`, async () => {
     const reader = storefront(mixed);
@@ -114,17 +123,22 @@ test("the dedicated Potli Bags scope and unscoped catalogue retain their product
   assert.equal(reader.subjectReads, 0);
 });
 
-test("the legacy wedding collection cannot reintroduce bags through an ordinary card category", async () => {
+test("the legacy wedding collection excludes bags and boxes even with an ordinary card category", async () => {
   const { isWeddingCardProduct } = catalogRules();
   const source = [
     { catalogId: "card", slug: "card", subject: "Common" },
     { catalogId: "bag", slug: "bag", subject: " Potli Bags " },
     { catalogId: "bag-override", slug: "bag-override", subject: "POTLI BAGS" },
+    { catalogId: "box-override", slug: "box-override", subject: "Wedding Box" },
+    { catalogId: "box", slug: "box", subject: "", itemCategory: "Wedding Box" },
+    { catalogId: "category", slug: "category", subject: "", itemCategory: "Wedding Cards" },
+    { catalogId: "unclassified", slug: "unclassified", subject: "" },
   ];
   const categories = [
     { id: "card", item_categories: { name: "Wedding Card" } },
     { id: "bag", item_categories: { name: "Potli Bags" } },
     { id: "bag-override", item_categories: { name: "Hindu Wedding Card" } },
+    { id: "box-override", item_categories: { name: "Wedding Card" } },
   ];
   const builder = {
     select() { return builder; }, eq() { return builder; },
@@ -144,5 +158,5 @@ test("the legacy wedding collection cannot reintroduce bags through an ordinary 
     "@/lib/storefront-data": {},
   });
   const result = await fetchWeddingCardsWithCategoriesBase();
-  assert.deepEqual(result.map((product) => product.slug), ["card"]);
+  assert.deepEqual(result.map((product) => product.slug), ["card", "category"]);
 });

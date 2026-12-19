@@ -18,10 +18,12 @@ import {
   claimAddressGeocodingBudget,
 } from "@/lib/address-geocoding-budget";
 import {
-  attachRazorpayOrder,
+  CheckoutAttemptError,
   createWebsiteOrder,
+  GATEWAY_RETRY_MS,
   type OrderCustomer,
 } from "@/lib/website-orders";
+import { openGatewayOrder } from "@/lib/checkout-gateway";
 import { getSupabaseAuthServerClient } from "@/lib/supabase/auth-server";
 import { getActiveResellerFromCookies } from "@/lib/reseller";
 
@@ -196,6 +198,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const attemptId = body.checkoutAttemptId;
+    if (typeof attemptId !== "string" || !/^[a-f0-9]{64}$/.test(attemptId)) {
+      return NextResponse.json(
+        { error: "Refresh the page to start checkout.", code: "INVALID_CHECKOUT_ATTEMPT" },
+        { status: 400 },
+      );
+    }
+
     stage = "cart_resolution";
     const reseller = await getActiveResellerFromCookies();
     const products = await resolveCartProducts(body.items, reseller);
@@ -279,86 +289,34 @@ export async function POST(request: NextRequest) {
     }
 
     stage = "payment_configuration";
-    const razorpay = getRazorpay();
+    getRazorpay(); // Validate credentials before claiming the attempt.
     const { keyId } = getRazorpayPaymentContext();
-    let websiteOrderId: string;
-    let trackingToken: string;
-    let receiptToken: string;
-    try {
-      stage = "customer_identity";
-      const auth = await getSupabaseAuthServerClient();
-      const {
-        data: { user },
-      } = await auth.auth.getUser();
-      stage = "order_storage";
-      const savedOrder = await createWebsiteOrder({
-        customer,
-        cart,
-        // Verified Auth identity only; never trust an email or a supplied user_id.
-        userId: user?.id ?? null,
-        resellerCode: reseller?.code,
-      });
-      websiteOrderId = savedOrder.id;
-      trackingToken = savedOrder.trackingToken;
-      receiptToken = savedOrder.receiptToken;
-    } catch (error) {
-      logCheckoutFailure(stage, error);
-      return NextResponse.json(
-        {
-          error: "Checkout is temporarily unavailable. Please try again later.",
-        },
-        { status: 503 },
-      );
-    }
+    stage = "customer_identity";
+    const auth = await getSupabaseAuthServerClient();
+    const {
+      data: { user },
+    } = await auth.auth.getUser();
 
-    stage = "razorpay_order_creation";
-    const razorpayOrder = (await razorpay.orders.create({
-      amount: amountPaise,
-      currency,
-      receipt: websiteOrderId,
-      notes: {
-        source: "beyond-invitation-web",
-        websiteOrderId,
-      },
-    })) as {
-      id: string;
-      amount: string | number;
-      currency: string;
-    };
-
-    try {
-      stage = "payment_order_link";
-      if (
-        Number(razorpayOrder.amount) !== amountPaise ||
-        razorpayOrder.currency !== currency
-      ) {
-        throw new Error(
-          "Razorpay order amount or currency does not match the saved cart.",
-        );
-      }
-      await attachRazorpayOrder(websiteOrderId, razorpayOrder.id);
-    } catch (createError) {
-      logCheckoutFailure(stage, createError);
-
-      return NextResponse.json(
-        {
-          error:
-            "Checkout could not be started. No payment has been taken. Please try again later.",
-        },
-        {
-          status: 503,
-        },
-      );
-    }
+    stage = "order_storage";
+    const { order, created, trackingToken, receiptToken } = await createWebsiteOrder({
+      attemptId,
+      customer,
+      cart,
+      // Verified Auth identity only. Never trust an email or a supplied user_id.
+      userId: user?.id ?? null,
+      resellerCode: reseller?.code,
+    });
+    stage = created ? "razorpay_order_creation" : "razorpay_order_recovery";
+    const orderId = await openGatewayOrder(order, created);
 
     return NextResponse.json(
       {
-        websiteOrderId,
+        websiteOrderId: order.id,
         trackingToken,
         receiptToken,
-        orderId: razorpayOrder.id,
-        amount: Number(razorpayOrder.amount),
-        currency: razorpayOrder.currency,
+        orderId,
+        amount: amountPaise,
+        currency,
         keyId,
         shipping,
       },
@@ -370,6 +328,18 @@ export async function POST(request: NextRequest) {
       },
     );
   } catch (err) {
+    if (err instanceof CheckoutAttemptError) {
+      return NextResponse.json(
+        { error: err.message, code: err.code },
+        {
+          status: err.status,
+          headers: {
+            "Cache-Control": "private, no-store",
+            ...(err.code === "CHECKOUT_IN_PROGRESS" ? { "Retry-After": String(GATEWAY_RETRY_MS / 1000) } : {}),
+          },
+        },
+      );
+    }
     if (
       err instanceof AddressGeocodingError ||
       err instanceof AddressGeocodingBudgetError
@@ -398,7 +368,7 @@ export async function POST(request: NextRequest) {
         error: "Checkout is temporarily unavailable. Please try again later.",
       },
       {
-        status: 500,
+        status: 503,
       },
     );
   }

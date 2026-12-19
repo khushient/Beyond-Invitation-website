@@ -1,13 +1,20 @@
 import "server-only";
 
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const HASH = /^[a-f0-9]{64}$/;
 
-/** One private capability per checkout. Only its hash is stored with the order. */
-export function createOrderTrackingToken(): { token: string; hash: string } {
-  const token = randomBytes(32).toString("base64url");
+/** Reissue the original private links only to the holder of the random attempt ID.
+ * Neither the stored salt and hashes nor a tracking link can produce a receipt. */
+export function checkoutToken(
+  attemptId: string,
+  salt: string,
+  purpose: "tracking" | "receipt",
+) {
+  const token = createHmac("sha256", attemptId)
+    .update(`website-order:v1:${purpose}:${salt}`)
+    .digest("base64url");
   return { token, hash: createHash("sha256").update(token).digest("hex") };
 }
 

@@ -1,0 +1,18 @@
+.controls, .controls form, .summary { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.controls, .summary { justify-content: space-between; margin-bottom: 18px; }
+.controls form:last-child { flex: 1; max-width: 470px; }
+.controls label { flex-wrap: wrap; }
+.summary, .report small { color: var(--muted); font-size: .875rem; }
+.summary strong { color: var(--ink); }
+.scroll { overflow-x: auto; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); }
+.report { width: 100%; min-width: 800px; border-collapse: collapse; text-align: left; font-size: .9375rem; }
+.report th, .report td { padding: 16px; vertical-align: top; }
+.report td { border-top: 1px solid var(--line); }
+.report th { background: var(--container); font-weight: 600; }
+.report code, .report small { display: block; margin-top: 4px; }
+.report code { overflow-wrap: anywhere; font-size: .8125rem; max-width: 24ch; }
+.report strong { white-space: nowrap; }
+@media (max-width: 700px) {
+  .controls form, .controls form:last-child { flex: 1 1 100%; max-width: none; }
+  .controls button, .controls label { width: 100%; }
+}

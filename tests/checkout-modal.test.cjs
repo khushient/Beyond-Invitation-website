@@ -11,7 +11,7 @@ const draft = {
   pincode: "700001", country: "India", notes: "Please call before dispatch.",
 };
 
-async function mount(t, { strictMode = false, realPayment = false, currency = "INR", exchangeRate = 1, checkoutDraft = draft } = {}) {
+async function mount(t, { strictMode = false, realPayment = false, onOrder, currency = "INR", exchangeRate = 1, checkoutDraft = draft } = {}) {
   const virtualConsole = new VirtualConsole();
   virtualConsole.sendTo(console, { omitJSDOMErrors: true });
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", {
@@ -65,13 +65,15 @@ async function mount(t, { strictMode = false, realPayment = false, currency = "I
     requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
     cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
     getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
-    fetch: async url => {
+    fetch: async (url, init) => {
       const path = String(url);
       requests.push(path);
       if (path === "/api/catalog/products?pricedOnly=true") return Response.json({ products: [] });
       if (path === "/api/locations/states") return Response.json({ states: ["West Bengal"] });
       if (path.startsWith("/api/locations/cities?")) return Response.json({ cities: ["Kolkata"] });
-      if (realPayment && path === "/api/razorpay/order") return Response.json({ keyId: "test-key", orderId: "test-order", websiteOrderId: "test-website-order", amount: 115000, currency: "INR" });
+      if (realPayment && path === "/api/razorpay/order") {
+        return onOrder?.(JSON.parse(init.body)) ?? Response.json({ keyId: "test-key", orderId: "test-order", websiteOrderId: "test-website-order", amount: 115000, currency: "INR" });
+      }
       throw new Error(`Unexpected request: ${path}`);
     },
   };
@@ -137,13 +139,23 @@ async function mount(t, { strictMode = false, realPayment = false, currency = "I
   const click = element => { assert.ok(element, "expected an actionable element"); return act(() => element.click()); };
   const settle = () => React.act(async () => new Promise(resolve => setTimeout(resolve, 70)));
   const button = (text, scope = document) => [...scope.querySelectorAll("button")].find(node => node.textContent.trim() === text);
+  // The Web Crypto digest can finish after React has flushed the click.
+  const pay = () => act(async () => {
+    const before = requests.filter(path => path === "/api/razorpay/order").length;
+    button("Pay Now").click();
+    const deadline = Date.now() + 2000;
+    while (requests.filter(path => path === "/api/razorpay/order").length === before) {
+      if (Date.now() >= deadline) assert.fail("Checkout did not submit the order");
+      await new Promise(resolve => setTimeout(resolve, 5));
+    }
+  });
   const change = (element, text) => act(() => {
     const proto = element.tagName === "SELECT" ? dom.window.HTMLSelectElement.prototype : element.tagName === "TEXTAREA" ? dom.window.HTMLTextAreaElement.prototype : dom.window.HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(proto, "value").set.call(element, text);
     element.dispatchEvent(new dom.window.Event(element.tagName === "SELECT" ? "change" : "input", { bubbles: true }));
   });
   return {
-    dom, document, act, click, change, button, settle, render, shipping, shippingCalls, payments, navigations, requests, gatewayInstances,
+    dom, document, act, click, change, button, settle, render, shipping, shippingCalls, payments, navigations, requests, gatewayInstances, pay,
     get api() { return api; },
     setPaymentLoading: value => setPaymentLoading(value),
     checkout: () => document.querySelector('dialog[aria-labelledby="checkout-modal-title"]'),
@@ -263,7 +275,7 @@ test("the real payment hook removes the popup before gateway.open and restores i
   h.document.body.style.overflow = "auto";
   h.document.body.style.paddingRight = "7px";
   await h.open();
-  await h.click(h.button("Pay Now"));
+  await h.pay();
   assert.equal(h.gatewayInstances.length, 1);
   assert.equal(h.gatewayInstances[0].opened, true);
   assert.equal(h.gatewayInstances[0].overflowAtOpen, "auto");
@@ -285,11 +297,39 @@ test("the real payment hook removes the popup before gateway.open and restores i
   assert.equal(h.document.body.style.paddingRight, "7px");
 });
 
+test("the payment hook reuses the attempt after a lost response, pending checkout and dismissal", async t => {
+  const ids = [];
+  const h = await mount(t, {
+    realPayment: true,
+    onOrder({ checkoutAttemptId }) {
+      ids.push(checkoutAttemptId);
+      if (ids.length === 1) throw new Error("Lost response");
+      if (ids.length === 2) return Response.json({ code: "CHECKOUT_IN_PROGRESS" }, { status: 409 });
+      if (ids.length === 4) return Response.json({ code: "CHECKOUT_EXPIRED" }, { status: 410 });
+    },
+  });
+  await h.open();
+  await h.pay();
+  await h.pay();
+  assert.equal(h.shipping.refreshes, 0);
+  await h.pay();
+  await h.act(() => h.gatewayInstances[0].close());
+  await h.settle();
+  await h.pay();
+  assert.equal(h.shipping.refreshes, 1);
+  assert.equal(h.gatewayInstances.length, 1, "expiry must never auto-submit a new payment");
+  await h.pay();
+  assert.match(ids[0], /^[0-9a-f]{64}$/);
+  assert.equal(new Set(ids.slice(0, 4)).size, 1);
+  assert.notEqual(ids[4], ids[0]);
+  assert.equal(h.gatewayInstances.length, 2);
+});
+
 test("unmounting checkout closes an active payment gateway without reopening checkout", async t => {
   const h = await mount(t, { realPayment: true });
   h.document.body.style.overflow = "auto";
   await h.open();
-  await h.click(h.button("Pay Now"));
+  await h.pay();
   const gateway = h.gatewayInstances[0];
   assert.equal(gateway.opened, true);
   assert.equal(gateway.overflowAtOpen, "auto");

@@ -45,7 +45,7 @@ function deliveryMapUrl(order: FulfillmentOrder): string | null {
   return url.toString();
 }
 
-function OrderShell({ children }: { children: ReactNode }) {
+export function OrderShell({ children, title = "Order shipping" }: { children: ReactNode; title?: string }) {
   return <div className={workspace.app}>
     <aside className={workspace.sidebar}>
       <Link href="/admin" className={workspace.brand}>
@@ -66,7 +66,7 @@ function OrderShell({ children }: { children: ReactNode }) {
     </aside>
     <div className={workspace.workspace}>
       <header className={workspace.topbar}>
-        <span>Workspace <span className={workspace.slash}>/</span> <strong>Order shipping</strong></span>
+        <span>Workspace <span className={workspace.slash}>/</span> <strong>{title}</strong></span>
         <Link href="/account" className={styles.accountLink}>My account</Link>
       </header>
       <main className={`${workspace.content} ${styles.content}`}>{children}</main>
@@ -391,7 +391,8 @@ export default function OrderShippingDashboard({ canManageShipments = false }: {
   const created = orders.filter((order) => order.fulfillment.state === "created").length;
 
   return <OrderShell>
-    <div className={styles.heading}><div><span className={styles.eyebrow}>FROM ORDER TO DELIVERY</span><h1>Order shipping</h1><p>Review paid orders and prepare their parcels for Shiprocket.</p></div>
+    <div className={styles.heading}><div><span className={styles.eyebrow}>FROM ORDER TO DELIVERY</span><h1>Order shipping</h1><p>Review paid orders and prepare their parcels for Shiprocket.</p>
+        {canManageShipments && <Link href="/admin/orders/reconciliation" prefetch={false} className={styles.accountLink}>Payment reconciliation</Link>}</div>
       <button type="button" disabled={loading} onClick={() => void load()} className={styles.secondary}><RefreshCw size={17} className={loading ? styles.spin : undefined} />Refresh</button>
     </div>
     <>

@@ -6,6 +6,7 @@ const orderColumns = [
   "shipping_address", "notes", "items", "amount_paise", "currency",
   "reseller_code", "commission_paise", "razorpay_order_id", "razorpay_payment_id",
   "payment_status", "created_at", "paid_at",
+  "checkout_attempt_hash", "checkout_request_hash", "checkout_token_salt", "checkout_expires_at",
 ].join(",");
 
 function storageFailure(error, status) {
@@ -14,7 +15,7 @@ function storageFailure(error, status) {
     return `FAIL: Supabase website_orders is missing${suffix}. Apply supabase/migrations/20260916_website_orders.sql.`;
   }
   if (["42703", "PGRST204"].includes(error?.code)) {
-    return `FAIL: Supabase website_orders schema is incomplete${suffix}. Compare it with supabase/migrations/20260916_website_orders.sql.`;
+    return `FAIL: Supabase website_orders schema is incomplete${suffix}. Check 20260916_website_orders.sql and 20261219_checkout_attempts.sql in supabase/migrations.`;
   }
   if ([401, 403].includes(status) || error?.code === "42501") {
     return `FAIL: Supabase rejected order-storage access${suffix}. Check the server key, project URL and service_role permissions.`;

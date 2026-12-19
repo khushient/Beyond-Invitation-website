@@ -69,13 +69,18 @@ revalidates, so switching to the new query may take multiple refresh cycles.
 Existing admin catalogue mutations invalidate the same tag. Monitor server logs
 for the missing-migration warning and query errors during rollout.
 
-For products without photos to be excluded inside the paged database query, apply
-[migrations/20261211_storefront_photos_only.sql](migrations/20261211_storefront_photos_only.sql).
-The application requests `p_photos_only: true`, filtering before totals, facets
-and pagination. Until this migration is installed, the application uses its
-filtered catalogue fallback, so products without photos are still hidden. A
-nonblank primary image or gallery image qualifies; a thumbnail alone does not.
-This migration has not been applied to the hosted database by this change.
+For database-side pagination, apply
+[20261211_storefront_photos_only.sql](migrations/20261211_storefront_photos_only.sql)
+followed by
+[20261219_storefront_classification.sql](migrations/20261219_storefront_classification.sql).
+The storefront requests both `p_photos_only` and `p_classified_only`. A product
+needs a nonblank primary or gallery photo and at least one nonblank Subject or
+Item Category. A thumbnail alone is insufficient. Wedding card pages also
+exclude Wedding Boxes, which remain in their dedicated collection.
+
+The database applies these rules before computing totals, filter counts and
+page offsets. With an older page function the application filters the cached
+catalogue before slicing pages. Neither migration changes product records.
 
 ## Rendering and media
 

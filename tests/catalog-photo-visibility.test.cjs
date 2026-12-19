@@ -29,9 +29,8 @@ function catalog(client, storefront = {}) {
   });
 }
 
-// Model database predicates before range/limit, including the existing
-// has_photo column. Rows and RPC pages deliberately include missing photos
-// unless the application supplies the corresponding query constraint.
+// Model the database predicates before range/limit. Missing media and missing
+// classifications must both be excluded by the query.
 function clientFor(source) {
   const requests = [];
   return {
@@ -42,6 +41,13 @@ function clientFor(source) {
       const builder = {
         select() { return builder; },
         eq(column, value) { predicates.push(row => row[column] === value); return builder; },
+        or(expression) {
+          const prefix = 'subject_key.neq."",item_category.match.';
+          assert.ok(expression.startsWith(prefix));
+          const nonblank = new RegExp(expression.slice(prefix.length));
+          predicates.push(row => row.subject_key || nonblank.test(row.item_category ?? ""));
+          return builder;
+        },
         in(column, values) { predicates.push(row => values.includes(row[column])); return builder; },
         order() { return builder; },
         range(first, last) { start = first; end = last + 1; return builder; },
@@ -57,6 +63,7 @@ function clientFor(source) {
       requests.push(query);
       const scoped = source.filter(row =>
         (!query.p_photos_only || row.has_photo) &&
+        (!query.p_classified_only || row.subject_key || row.item_category?.trim()) &&
         (query.p_subjects === undefined || query.p_subjects.includes(row.subject_key)));
       const offset = query.p_offset ?? 0;
       const end = offset + (query.p_limit ?? 24);
@@ -79,9 +86,17 @@ function storefront(client) {
 
 const photographed = Array.from({ length: 23 }, (_, index) => row(`photo-${index}`, {
   image_url: `/products/photo-${index}.jpg`, has_photo: true,
+  ...(index === 0 ? { subject: null, subject_key: "", item_category: "Wedding Cards" } : {}),
 }));
 const mixed = photographed.flatMap((product, index) => index % 3 === 0
-  ? [row(`missing-${index}`, { has_photo: false }), product]
+  ? [
+    row(`missing-${index}`, { has_photo: false }),
+    row(`unclassified-${index}`, {
+      subject: null, subject_key: "", item_category: index ? "\t \u00a0\ufeff" : null,
+      image_url: "/products/gallery.jpg", has_photo: true, item_group: "Wedding Cards",
+    }),
+    product,
+  ]
   : [product]);
 
 test("catalogue resolution excludes absent, blank and thumbnail-only photos while retaining primary and gallery photos", async () => {
@@ -100,7 +115,7 @@ test("catalogue resolution excludes absent, blank and thumbnail-only photos whil
   assert.deepEqual(result[1].images, ["/products/gallery_1.jpg", "/products/gallery_2.jpg"]);
 });
 
-test("legacy catalogue pagination counts and slices only photographed products without gaps or duplicates", async () => {
+test("legacy catalogue pagination requires a photo and either classification without gaps or duplicates", async () => {
   const { fetchErpProductPage, fetchErpProductBySlug, fetchErpProductsBySlugs } = catalog(clientFor(mixed));
   const pages = [];
   for (let offset = 0; offset !== null;) {
@@ -113,20 +128,22 @@ test("legacy catalogue pagination counts and slices only photographed products w
   assert.deepEqual(pages.map(page => page.nextOffset), [10, 20, null]);
   assert.deepEqual(pages.flatMap(page => page.products.map(product => product.slug)), photographed.map(product => product.slug));
   assert.equal(await fetchErpProductBySlug("missing-0"), null);
+  assert.equal(await fetchErpProductBySlug("unclassified-0"), null);
   assert.equal((await fetchErpProductBySlug("photo-0")).slug, "photo-0");
-  assert.deepEqual((await fetchErpProductsBySlugs(["photo-2", "missing-0", "photo-0"])).map(product => product.slug), ["photo-2", "photo-0"]);
+  assert.deepEqual((await fetchErpProductsBySlugs(["photo-2", "missing-0", "unclassified-0", "photo-0"])).map(product => product.slug), ["photo-2", "photo-0"]);
 });
 
-test("optimized row queries filter photos before ranges and individual or curated lookups", async () => {
+test("optimized row queries filter photos and classification before ranges and individual or curated lookups", async () => {
   const { readStorefrontRows } = storefront(clientFor(mixed));
   const first = await readStorefrontRows({ limit: 10 });
   const second = await readStorefrontRows({ offset: 10, limit: 10 });
   assert.deepEqual([...first, ...second].map(product => product.slug), photographed.slice(0, 20).map(product => product.slug));
   assert.deepEqual(await readStorefrontRows({ slug: "missing-0", limit: 1 }), []);
-  assert.deepEqual((await readStorefrontRows({ slugs: ["missing-0", "photo-0"], limit: 2 })).map(product => product.slug), ["photo-0"]);
+  assert.deepEqual(await readStorefrontRows({ slug: "unclassified-0", limit: 1 }), []);
+  assert.deepEqual((await readStorefrontRows({ slugs: ["missing-0", "unclassified-0", "photo-0"], limit: 2 })).map(product => product.slug), ["photo-0"]);
 });
 
-for (const scope of [{}, { p_wedding_collection: true, p_subjects: ["common"] }]) {
+for (const scope of [{}, { p_wedding_collection: true, p_subjects: ["common", ""] }]) {
   test(`RPC photo filtering precedes totals, facets and pagination ${JSON.stringify(scope)}`, async () => {
     const client = clientFor(mixed);
     const { readStorefrontPage } = storefront(client);
@@ -140,7 +157,7 @@ for (const scope of [{}, { p_wedding_collection: true, p_subjects: ["common"] }]
     assert.equal(last.products.length, 3);
     assert.equal(last.nextOffset, null);
     assert.deepEqual([...first.products, ...last.products].map(product => product.slug), photographed.map(product => product.slug));
-    assert.ok(client.requests.every(query => query.p_photos_only === true));
+    assert.ok(client.requests.every(query => query.p_photos_only && query.p_classified_only));
   });
 }
 
@@ -149,7 +166,7 @@ test("an older RPC signature falls back to the filtered catalogue and is not ret
   let rpcCalls = 0;
   client.rpc = async () => {
     rpcCalls += 1;
-    return { data: null, error: { code: "PGRST202", message: "Could not find the function public.storefront_product_page with p_photos_only" } };
+    return { data: null, error: { code: "PGRST202", message: "Could not find the function public.storefront_product_page with p_classified_only" } };
   };
   const readers = storefront(client);
   const { fetchErpProductPage } = catalog(client, readers);
@@ -160,4 +177,55 @@ test("an older RPC signature falls back to the filtered catalogue and is not ret
   assert.equal(first.products.length, 10);
   assert.equal(second.products.length, 10);
   assert.deepEqual([...first.products, ...second.products].map(product => product.slug), photographed.slice(0, 20).map(product => product.slug));
+});
+
+test("storefront SQL applies visibility and card membership before pagination and price counts", {
+  skip: process.env.STOREFRONT_PGLITE_PATH ? false : "Set STOREFRONT_PGLITE_PATH for isolated Postgres verification",
+}, async t => {
+  const { PGlite } = require(process.env.STOREFRONT_PGLITE_PATH);
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(`
+    CREATE ROLE anon;
+    CREATE ROLE authenticated;
+    CREATE TABLE public.v_storefront_products (
+      id serial PRIMARY KEY, slug text, subject_key text, item_category text, has_photo boolean,
+      normalized_category text DEFAULT 'wedding', wedding_eligible boolean DEFAULT true,
+      price numeric DEFAULT 20, mrp numeric DEFAULT 30, has_price boolean DEFAULT true, updated_at timestamptz
+    );
+    GRANT SELECT ON public.v_storefront_products TO anon, authenticated;
+    INSERT INTO public.v_storefront_products (slug, subject_key, item_category, has_photo) VALUES
+      ('unclassified', '', '', true),
+      ('blank', '', E' \\t\u00a0\ufeff', true),
+      ('missing-photo', 'common', 'Wedding Card', false),
+      ('box', '', 'Wedding Box', true),
+      ('subject', 'common', '', true),
+      ('box-with-subject', 'common', '  WEDDING BOXES ', true),
+      ('bag', 'potli bags', 'Wedding Card', true),
+      ('category', '', 'Wedding Cards', true),
+      ('both', 'common', 'Wedding Card', true);
+  `);
+  for (const name of ["20261211_storefront_photos_only", "20261219_storefront_classification"]) {
+    await db.exec(require("node:fs").readFileSync(
+      require("node:path").join(__dirname, "..", "supabase", "migrations", name + ".sql"), "utf8"));
+  }
+  await db.exec("SET ROLE anon");
+  const page = async scope => (await db.query(`
+    SELECT public.storefront_product_page(p_photos_only => true, p_classified_only => true,
+      p_include_facets => true, ${scope}) AS result
+  `)).rows[0].result;
+  const slugs = result => result.products.map(product => product.slug);
+  assert.deepEqual(slugs(await page("p_limit => 10")), ["box", "subject", "box-with-subject", "bag", "category", "both"]);
+  assert.deepEqual(slugs(await page("p_item_category => 'Wedding Box'")), ["box"]);
+  for (const flag of ["p_wedding_only", "p_wedding_collection"]) {
+    const first = await page(flag + " => true, p_limit => 2");
+    assert.deepEqual(slugs(first), ["subject", "category"]);
+    assert.equal(first.total, 3);
+    assert.equal(first.facets.total, 3);
+    assert.equal(first.facets.prices["under-25"], 3);
+    assert.equal(first.nextOffset, 2);
+    const last = await page(flag + " => true, p_limit => 2, p_offset => 2");
+    assert.deepEqual(slugs(last), ["both"]);
+    assert.equal(last.nextOffset, null);
+  }
 });
