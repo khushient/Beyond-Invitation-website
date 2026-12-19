@@ -36,7 +36,7 @@ const nextConfig = {
         protocol: "https",
         hostname: "**",
       },
-       {
+      {
         protocol: "https",
         hostname: "**.cdninstagram.com",
       },
@@ -48,8 +48,12 @@ const nextConfig = {
   },
 };
 
-module.exports = (phase) => ({
-  ...nextConfig,
-  // Keep production builds from replacing a running dev server's manifests.
-  distDir: phase === PHASE_DEVELOPMENT_SERVER ? ".next-dev" : ".next",
-});
+module.exports = (phase) => {
+  // Next sets PORT to the actual listening port, including automatic retries.
+  // Each dev server cleans its output on startup, so it needs its own directory.
+  const port = Number(process.env.PORT) || 3000;
+  return {
+    ...nextConfig,
+    distDir: phase === PHASE_DEVELOPMENT_SERVER ? `.next-dev/${port}` : ".next",
+  };
+};

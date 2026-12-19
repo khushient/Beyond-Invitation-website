@@ -1082,7 +1082,7 @@ Before deploying production changes, verify:
 
 # Build Notes
 
-Development (`npm run dev`) writes to `.next-dev`; production builds and `npm start` use `.next`. Keeping these directories separate prevents builds from overwriting a running development server's chunks and client manifests. Both directories are generated and ignored by Git.
+Each development server (`npm run dev`) writes to `.next-dev/<port>`. For example, servers on ports 3000 and 3001 use separate directories so starting one cannot clear the other's Webpack chunks and manifests. Production builds and `npm start` use `.next`. Git ignores these generated directories.
 
 `next.config.js` currently allows remote HTTPS images.
 
