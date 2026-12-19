@@ -9,6 +9,7 @@ import { discountPercent } from "@/types";
 import { formatProductName, productImageAlt } from "@/lib/product-name";
 import {
   fetchErpProductsBase,
+  fetchShagunEnvelopesBase,
   mapCatalogRowToProduct,
   isWeddingCardProduct,
   compareWeddingCardProducts,
@@ -31,7 +32,7 @@ import {
   COLLECTION_PAGE_SIZE,
   CATALOG_PRICES,
   CATALOG_SORTS,
-  CATALOG_ITEM_CATEGORIES,
+  SHAGUN_WEB_CATEGORY,
   type CatalogBrowseOptions,
   type CatalogBrowsePage,
 } from "@/lib/catalog-browse-options";
@@ -108,6 +109,7 @@ function catalogueImageAlt(product: CatalogProduct): string {
     envelopes: "Envelope",
   };
   const imageLabel =
+    (product.webCategory === SHAGUN_WEB_CATEGORY && "Shagun envelope") ||
     imageLabels[product.subject.trim().toLowerCase()] ||
     imageLabels[product.itemCategory?.trim().toLowerCase() ?? ""];
   return descriptiveAlt === title && imageLabel
@@ -152,121 +154,103 @@ function genericPriceBounds(
   }
 }
 
-const readCatalogBrowsePage = unstable_cache(
-  async (
-    options: Required<Pick<CatalogBrowseOptions, "offset" | "price" | "sort">> &
-      Pick<CatalogBrowseOptions, "category" | "subjects" | "itemCategories">,
-    margin: number,
-  ): Promise<CatalogBrowsePage> => {
-    const bounds = genericPriceBounds(options.price);
-    // The existing RPC scopes one item category, not a union. Reuse the cached
-    // published category readers below rather than post-filtering a page or
-    // changing the database contract.
-    const result = options.itemCategories?.length
-      ? null
-      : await readStorefrontPage({
-          p_offset: options.offset,
-          p_limit: COLLECTION_PAGE_SIZE,
-          p_margin_percent: margin,
-          p_sort:
-            options.sort === "featured"
-              ? options.category === "wedding"
-                ? "recommended"
-                : "catalogue"
-              : options.sort === "discount"
-                ? "discount"
-                : `generic-${options.sort}`,
-          ...(options.category === "wedding"
-            ? { p_wedding_only: true }
-            : { p_category: options.category }),
-          p_subjects: options.subjects,
-          ...bounds,
-        });
-    if (result !== null)
-      return {
-        products: result.products.map(mapCatalogRowToProduct).map(summary),
-        total: result.total,
-        nextOffset: result.nextOffset,
-      };
-
-    // Filtering and sorting run on the scoped set before slicing. Exact category
-    // reads retain publication/visibility rules and avoid loading unrelated items.
-    let source = options.itemCategories?.length
-      ? [
-          ...new Map(
-            (
-              await Promise.all(
-                options.itemCategories.map((category) =>
-                  fetchProductsByItemCategoryBase(category),
-                ),
-              )
-            )
-              .flat()
-              .map((product) => [product.slug, product]),
-          ).values(),
-        ].sort(
-          (a, b) =>
-            (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0) ||
-            a.catalogId.localeCompare(b.catalogId),
-        )
-      : await fetchErpProductsBase();
-    if (options.category)
-      source = source.filter(
-        options.category === "wedding"
-          ? isWeddingCardProduct
-          : (p) => p.category === options.category,
-      );
-    if (options.category === "wedding")
-      source = [...source].sort(compareWeddingCardProducts);
-    if (options.subjects?.length)
-      source = source.filter((p) =>
-        options.subjects!.includes(p.subject.trim().toLowerCase()),
-      );
-    const filtered = source
-      .map((base) => ({ base, shown: forDisplay(base, margin) }))
-      .filter(
-        ({ shown }) =>
-          // A missing Selling price is "Price on request", not a zero-price
-          // envelope in the lowest numeric band. Preserve other scope policies.
-          (!options.itemCategories?.length ||
-            options.price === "all" ||
-            (Number.isFinite(shown.price) && shown.price > 0)) &&
-          (bounds.p_price_min === undefined ||
-            shown.price >= bounds.p_price_min) &&
-          (bounds.p_price_max === undefined ||
-            shown.price < bounds.p_price_max),
-      );
-    if (
-      options.itemCategories?.length &&
-      (options.sort === "price-asc" || options.sort === "price-desc")
-    ) {
-      filtered.sort((a, b) => {
-        const aPriced = Number.isFinite(a.shown.price) && a.shown.price > 0;
-        const bPriced = Number.isFinite(b.shown.price) && b.shown.price > 0;
-        if (aPriced !== bPriced) return Number(bPriced) - Number(aPriced);
-        if (!aPriced) return 0;
-        return options.sort === "price-desc"
-          ? b.shown.price - a.shown.price
-          : a.shown.price - b.shown.price;
+const readCatalogBrowsePage = async (
+  options: Required<Pick<CatalogBrowseOptions, "offset" | "price" | "sort">> &
+    Pick<CatalogBrowseOptions, "category" | "subjects" | "webCategory">,
+  margin: number,
+): Promise<CatalogBrowsePage> => {
+  const bounds = genericPriceBounds(options.price);
+  // The page RPC does not expose items.web_category_ids.
+  const result = options.webCategory
+    ? null
+    : await readStorefrontPage({
+        p_offset: options.offset,
+        p_limit: COLLECTION_PAGE_SIZE,
+        p_margin_percent: margin,
+        p_sort:
+          options.sort === "featured"
+            ? options.category === "wedding"
+              ? "recommended"
+              : "catalogue"
+            : options.sort === "discount"
+              ? "discount"
+              : `generic-${options.sort}`,
+        ...(options.category === "wedding"
+          ? { p_wedding_only: true }
+          : { p_category: options.category }),
+        p_subjects: options.subjects,
+        ...bounds,
       });
-    } else if (options.sort === "price-asc")
-      filtered.sort((a, b) => a.shown.price - b.shown.price);
-    else if (options.sort === "price-desc")
-      filtered.sort((a, b) => b.shown.price - a.shown.price);
-    if (options.sort === "discount")
-      filtered.sort(
-        (a, b) => discountPercent(b.shown) - discountPercent(a.shown),
-      );
-    const end = options.offset + COLLECTION_PAGE_SIZE;
+  if (result !== null)
     return {
-      products: filtered
-        .slice(options.offset, end)
-        .map(({ base }) => summary(base)),
-      nextOffset: end < filtered.length ? end : null,
-      total: filtered.length,
+      products: result.products.map(mapCatalogRowToProduct).map(summary),
+      total: result.total,
+      nextOffset: result.nextOffset,
     };
-  },
-  ["catalogBrowsePage-v7-classified", HIDDEN_STOREFRONT_SUBJECTS.join("|")],
+
+  let source = options.webCategory
+    ? await fetchShagunEnvelopesBase()
+    : await fetchErpProductsBase();
+  if (options.category)
+    source = source.filter(
+      options.category === "wedding"
+        ? isWeddingCardProduct
+        : (p) => p.category === options.category,
+    );
+  if (options.category === "wedding")
+    source = [...source].sort(compareWeddingCardProducts);
+  if (options.subjects?.length)
+    source = source.filter((p) =>
+      options.subjects!.includes(p.subject.trim().toLowerCase()),
+    );
+  const filtered = source
+    .map((base) => ({ base, shown: forDisplay(base, margin) }))
+    .filter(
+      ({ shown }) =>
+        // A missing Selling price is "Price on request", not a zero-price
+        // envelope in the lowest numeric band. Preserve other scope policies.
+        (!options.webCategory ||
+          options.price === "all" ||
+          (Number.isFinite(shown.price) && shown.price > 0)) &&
+        (bounds.p_price_min === undefined ||
+          shown.price >= bounds.p_price_min) &&
+        (bounds.p_price_max === undefined ||
+          shown.price < bounds.p_price_max),
+    );
+  if (
+    options.webCategory &&
+    (options.sort === "price-asc" || options.sort === "price-desc")
+  ) {
+    filtered.sort((a, b) => {
+      const aPriced = Number.isFinite(a.shown.price) && a.shown.price > 0;
+      const bPriced = Number.isFinite(b.shown.price) && b.shown.price > 0;
+      if (aPriced !== bPriced) return Number(bPriced) - Number(aPriced);
+      if (!aPriced) return 0;
+      return options.sort === "price-desc"
+        ? b.shown.price - a.shown.price
+        : a.shown.price - b.shown.price;
+    });
+  } else if (options.sort === "price-asc")
+    filtered.sort((a, b) => a.shown.price - b.shown.price);
+  else if (options.sort === "price-desc")
+    filtered.sort((a, b) => b.shown.price - a.shown.price);
+  if (options.sort === "discount")
+    filtered.sort(
+      (a, b) => discountPercent(b.shown) - discountPercent(a.shown),
+    );
+  const end = options.offset + COLLECTION_PAGE_SIZE;
+  return {
+    products: filtered
+      .slice(options.offset, end)
+      .map(({ base }) => summary(base)),
+    nextOffset: end < filtered.length ? end : null,
+    total: filtered.length,
+  };
+};
+
+const readCachedCatalogBrowsePage = unstable_cache(
+  readCatalogBrowsePage,
+  ["catalogBrowsePage-v8-web-category", HIDDEN_STOREFRONT_SUBJECTS.join("|")],
   { revalidate: 60, tags: ["catalogue"] },
 );
 
@@ -275,34 +259,26 @@ export async function fetchCatalogProductPage(
 ): Promise<CatalogBrowsePage> {
   const offset = options.offset ?? 0;
   validateOffset(offset);
-  const itemCategories = options.itemCategories?.map((category) =>
-    category.trim(),
-  );
   if (
-    itemCategories?.some(
-      (category) =>
-        !CATALOG_ITEM_CATEGORIES.includes(
-          category as (typeof CATALOG_ITEM_CATEGORIES)[number],
-        ),
-    )
+    options.webCategory !== undefined &&
+    (options.webCategory !== SHAGUN_WEB_CATEGORY || options.category || options.subjects)
   ) {
-    throw new Error("Provide valid catalogue item categories.");
+    throw new Error("Provide a valid web category.");
   }
-  // The supported item categories are envelope collections. Honour their pause
-  // flag even when a published item has no Subject for the usual visibility rule.
-  if (itemCategories?.length && !SHAGUN_ENVELOPES_ENABLED) {
+  if (options.webCategory && !SHAGUN_ENVELOPES_ENABLED) {
     return { products: [], total: 0, nextOffset: null };
   }
   const reseller = await getActiveResellerFromCookies();
-  const page = await readCatalogBrowsePage(
+  // Shagun membership is already cached. All pages and sort orders should
+  // slice that same set instead of retaining separate snapshots of it.
+  const readPage = options.webCategory ? readCatalogBrowsePage : readCachedCatalogBrowsePage;
+  const page = await readPage(
     {
       offset,
       price: CATALOG_PRICES.includes(options.price!) ? options.price! : "all",
       sort: CATALOG_SORTS.includes(options.sort!) ? options.sort! : "featured",
       ...(options.category ? { category: options.category } : {}),
-      ...(itemCategories?.length
-        ? { itemCategories: [...new Set(itemCategories)].sort() }
-        : {}),
+      ...(options.webCategory ? { webCategory: options.webCategory } : {}),
       ...(options.subjects?.length
         ? {
             subjects: [

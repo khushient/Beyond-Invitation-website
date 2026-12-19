@@ -433,7 +433,7 @@ The SQL contract is in `supabase/migrations/20260914_web_catalog.sql`. It intent
 To make an item appear on the site in Samriddhi:
 
 1. Keep the item active and tick **Show on Website**.
-2. Set **Item Category** to `Hindu Wedding Card` for the Hindu collection or `Wedding Card` for the Muslim and Christian collections. Set **Subject** separately for the remaining Subject-based collections, such as Wedding Card, Shagun Envelopes, Wedding Box, or Rakhi.
+2. Set **Item Category** to `Hindu Wedding Card` for the Hindu collection or `Wedding Card` for the Muslim and Christian collections. Set **Subject** separately for Subject-based collections. For `/collections/shagun-envelopes`, select **Shagun Envelopes** under **Item Category (Web)** and add a primary or gallery photo. The collection checks `items.web_category_ids` for the matching subject ID. Ordinary **Item Category** and **Subject** can both be blank for these envelopes.
 3. Set **Website Price** (`website_price`) and **Rate** (`rate`) on an active or draft **Selling** price row. Draft prices appear on the storefront and are used at checkout without submission. Draft rows inherit their price list and Selling type from their active Draft transaction. Purchase, cancelled, closed, inactive and expired records are excluded. Within each price list, the latest effective date wins, then the latest saved revision (including changes to the draft transaction). An explicit item website price list has first priority among lists, then a populated `website_price`, then **Standard Sales List** (`PL0001`). The effective date remains a ranking, not a start-date filter. Every selected row must reference an existing price list.
 
 The showcase price is crossed out only when it exceeds actual; checkout uses actual. In `/admin`, **Legacy item prices** and **Import prices** still maintain `items.sale_price` and `items.mrp` for compatibility, but these values do not affect storefront or checkout prices. Change Website Price and Rate in the Selling price list to update customer prices. See [price import rules](docs/ADMIN_ITEMS.md#set-product-prices).
@@ -442,7 +442,7 @@ The mapping is strict: there is no fallback to item prices, Rate, or rate minus 
 
 Product URLs retain the design number (`items.name`), such as `/products/535093`. Supplier/year item groups are searchable metadata only. Brand metadata comes from `BRAND_NAME` in `lib/site-config.ts`.
 
-Browse all products at `/catalog`. Existing category definitions remain in `data/categories.json`. The Hindu collection uses Item Category exactly `Hindu Wedding Card`; the Muslim and Christian collections both use Item Category exactly `Wedding Card`. Other collections retain their Subject-based membership.
+Browse products at `/catalog`. Existing category definitions remain in `data/categories.json`. The Shagun Envelopes collection uses the web category described above. Its filters and pagination share one cached list of matching products.
 
 ---
 

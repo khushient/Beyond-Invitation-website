@@ -11,6 +11,8 @@ import {
 import type { Product } from "@/types";
 import { discountPercent } from "@/types";
 import { formatProductName } from "@/lib/product-name";
+import { SHAGUN_WEB_CATEGORY } from "@/lib/catalog-browse-options";
+import { SHAGUN_ENVELOPES_PATH } from "@/lib/shagun-envelopes-seo";
 import {
   getProductQuantityRules,
   isPotliBagProduct,
@@ -96,8 +98,22 @@ function buildProductUrl(product: ProductLike) {
   return `${getSiteUrl()}/products/${product.slug}`;
 }
 
-function buildCollectionUrl(product: ProductLike) {
-  return `${getSiteUrl()}/collections/${product.category}`;
+function isShagunEnvelope(product: ProductLike) {
+  return (
+    "webCategory" in product && product.webCategory === SHAGUN_WEB_CATEGORY
+  );
+}
+
+function collectionPath(product: ProductLike) {
+  return isShagunEnvelope(product)
+    ? SHAGUN_ENVELOPES_PATH
+    : `/collections/${product.category}`;
+}
+
+function collectionLabel(product: ProductLike) {
+  return isShagunEnvelope(product)
+    ? SHAGUN_WEB_CATEGORY
+    : titleCase(product.category);
 }
 
 function getProductImages(product: ProductLike) {
@@ -109,6 +125,9 @@ function hasProductPrice(product: ProductLike) {
 }
 
 function buildSeoTitle(product: ProductLike) {
+  if (isShagunEnvelope(product)) {
+    return formatProductName(product.name, product.printName);
+  }
   const categoryLabel = titleCase(product.category);
   const subject = getSubject(product);
 
@@ -126,6 +145,12 @@ function buildSeoDescription(product: ProductLike) {
   const categoryLabel = titleCase(product.category);
   const subject = getSubject(product);
   const cleanDescription = stripHtml(product.description);
+  if (isShagunEnvelope(product)) {
+    return truncate(
+      cleanDescription ||
+        `Explore ${formatProductName(product.name, product.printName)} from ${BRAND}. Contact us for Shagun envelope details, pricing and delivery across India.`,
+    );
+  }
 
   const fallback = `Buy ${formatProductName(product.name, product.printName)} online from ${BRAND}. Premium ${categoryLabel.toLowerCase()} invitation card${
     subject ? ` for ${subject} ceremonies` : ""
@@ -144,6 +169,9 @@ function buildSeoDescription(product: ProductLike) {
 }
 
 function buildKeywords(product: ProductLike) {
+  if (isShagunEnvelope(product)) {
+    return [product.name, SHAGUN_WEB_CATEGORY, "money envelopes", BRAND];
+  }
   const categoryLabel = titleCase(product.category);
   const subject = getSubject(product);
 
@@ -195,7 +223,7 @@ async function RelatedProducts({ product }: { product: ProductLike }) {
           </h2>
         </div>
         <Link
-          href={`/collections/${product.category}`}
+          href={collectionPath(product)}
           className="inline-flex shrink-0 items-center gap-2 border-b border-carbon pb-1 text-base font-semibold uppercase tracking-[0.1em] text-carbon"
         >
           View collection <span>→</span>
@@ -268,7 +296,9 @@ export async function generateMetadata({
       description,
       images: images.map((image) => ({
         url: image,
-        alt: `${formatProductName(product.name, product.printName)} - ${categoryLabel} invitation card by ${BRAND}`,
+        alt: isShagunEnvelope(product)
+          ? formatProductName(product.name, product.printName)
+          : `${formatProductName(product.name, product.printName)} - ${categoryLabel} invitation card by ${BRAND}`,
       })),
     },
     twitter: {
@@ -300,7 +330,7 @@ function buildProductJsonLd(product: ProductLike) {
   if (!hasProductPrice(product)) return null;
 
   const productUrl = buildProductUrl(product);
-  const categoryLabel = titleCase(product.category);
+  const categoryLabel = collectionLabel(product);
   const subject = getSubject(product);
   const images = getProductImages(product);
   const description = stripHtml(product.description) || undefined;
@@ -411,7 +441,7 @@ function buildProductJsonLd(product: ProductLike) {
 
 function buildBreadcrumbJsonLd(product: ProductLike) {
   const productUrl = buildProductUrl(product);
-  const categoryLabel = titleCase(product.category);
+  const categoryLabel = collectionLabel(product);
 
   return {
     "@context": "https://schema.org",
@@ -427,7 +457,7 @@ function buildBreadcrumbJsonLd(product: ProductLike) {
         "@type": "ListItem",
         position: 2,
         name: categoryLabel,
-        item: buildCollectionUrl(product),
+        item: `${getSiteUrl()}${collectionPath(product)}`,
       },
       {
         "@type": "ListItem",
@@ -466,7 +496,9 @@ function buildWebPageJsonLd(product: ProductLike) {
 
 function buildProductFaqs(product: ProductLike) {
   const categoryLabel = titleCase(product.category).toLowerCase();
-  const showPrinting = !isPotliBagProduct({ subject: getSubject(product) });
+  const showPrinting =
+    !isShagunEnvelope(product) &&
+    !isPotliBagProduct({ subject: getSubject(product) });
 
   return mergeProductFaqs([
     ...(showPrinting
@@ -552,7 +584,9 @@ export default async function ProductDetailPage({ params }: PageProps) {
   if (!product) notFound();
 
   const discount = discountPercent(product);
-  const categoryLabel = product.category.replace(/-/g, " ");
+  const categoryLabel = isShagunEnvelope(product)
+    ? SHAGUN_WEB_CATEGORY
+    : product.category.replace(/-/g, " ");
   const subject = getSubject(product);
   const quantityRules = getProductQuantityRules(product);
   const showPrinting = !isPotliBagProduct({ subject });
@@ -618,7 +652,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
             <span className="shrink-0 text-gold">/</span>
 
             <Link
-              href={`/collections/${product.category}`}
+              href={collectionPath(product)}
               className="min-w-0 break-words capitalize transition-colors hover:text-carbon"
             >
               {categoryLabel}
@@ -718,7 +752,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
                                 price. The cost depends on the number of
                                 impressions, printing method (Screen, UV or
                                 Offset), optional gold foil work and the
-                                selected card. Contact our team to confirm the
+                                selected design. Contact our team to confirm the
                                 printing cost for your design.
                               </p>
                             ),

@@ -7,6 +7,8 @@ import type { Product, ProductCategory } from "@/types";
 import { catalogProductName } from "@/lib/product-name";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { applyCatalogDetails } from "@/lib/catalog-pricing";
+import { SHAGUN_WEB_CATEGORY } from "@/lib/catalog-browse-options";
+import { readShagunEnvelopeRows } from "@/lib/shagun-envelope-products";
 import { PRODUCTS_PER_PAGE } from "@/lib/product-page";
 import {
   isPotliBagProduct,
@@ -18,6 +20,7 @@ import {
   HIDDEN_STOREFRONT_SUBJECTS,
   isStorefrontSubjectVisible,
   isWeddingBox,
+  SHAGUN_ENVELOPES_ENABLED,
 } from "@/lib/storefront-availability";
 import {
   selectSimilarProducts,
@@ -42,6 +45,7 @@ export type CatalogProduct = Product & {
   hasPrice: boolean;
   updatedAt: string;
   itemCategory?: string;
+  webCategory?: typeof SHAGUN_WEB_CATEGORY;
 };
 
 /** Compatibility with the existing page and checkout imports. */
@@ -78,6 +82,7 @@ export interface WebProductRow {
   weight_g: NullableNumber;
   updated_at: string;
   item_category?: string;
+  web_category?: typeof SHAGUN_WEB_CATEGORY;
 }
 
 function numberOrNull(value: NullableNumber): number | null {
@@ -155,7 +160,7 @@ export function mapCatalogRowToProduct(row: WebProductRow): CatalogProduct {
       designNo: row.design_no,
       itemCode: row.item_code,
       subject: row.subject,
-      itemCategory: row.item_category,
+      itemCategory: row.web_category || row.item_category,
     }),
     price,
     mrp: numberOrNull(row.mrp) ?? 0,
@@ -189,6 +194,7 @@ export function mapCatalogRowToProduct(row: WebProductRow): CatalogProduct {
     hasPrice: price > 0,
     updatedAt: row.updated_at,
     itemCategory: row.item_category,
+    webCategory: row.web_category,
   };
 }
 
@@ -202,9 +208,35 @@ export async function resolveCatalogProducts(
     .map(mapCatalogRowToProduct)
     .filter(
       (product) =>
-        product.images.length > 0 && hasStorefrontClassification(product),
+        product.images.length > 0 &&
+        (hasStorefrontClassification(product) ||
+          product.webCategory === SHAGUN_WEB_CATEGORY),
     );
 }
+
+// Only the server-side web membership query can qualify a web-only envelope.
+// Keep this set separate from ordinary catalogue and wedding card listings.
+export const fetchShagunEnvelopesBase = unstable_cache(
+  async (): Promise<CatalogProduct[]> => {
+    if (!SHAGUN_ENVELOPES_ENABLED) return [];
+    const rows = await readShagunEnvelopeRows();
+    if (!rows.length) return [];
+    const products = await resolveCatalogProducts(
+      rows.map((row) => ({ ...row, web_category: SHAGUN_WEB_CATEGORY })),
+    );
+    return products.sort(
+      (a, b) =>
+        (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0) ||
+        a.catalogId.localeCompare(b.catalogId),
+    );
+  },
+  [
+    "shagun-web-products-v1",
+    SHAGUN_WEB_CATEGORY,
+    HIDDEN_STOREFRONT_SUBJECTS.join("|"),
+  ],
+  { revalidate: 60, tags: ["catalogue"] },
+);
 
 const readCatalogProducts = unstable_cache(
   async (): Promise<CatalogProduct[]> => {
@@ -341,12 +373,21 @@ export const buildErpProductList = cache(
   },
 );
 
+async function addWebEnvelopes(bySlug: Map<string, CatalogProduct>) {
+  for (const product of await fetchShagunEnvelopesBase()) {
+    if (!bySlug.has(product.slug)) bySlug.set(product.slug, product);
+  }
+}
+
 export async function fetchErpProductsBase(): Promise<CatalogProduct[]> {
   return buildErpProductList();
 }
 
 export async function fetchErpProducts(): Promise<CatalogProduct[]> {
-  return applyResellerPricingToProducts(await buildErpProductList());
+  const products = await buildErpProductList();
+  const bySlug = new Map(products.map((product) => [product.slug, product]));
+  await addWebEnvelopes(bySlug);
+  return applyResellerPricingToProducts([...bySlug.values()]);
 }
 
 /** Cache only this page's base products, then price it for the current visitor. */
@@ -399,11 +440,20 @@ export function compareWeddingCardProducts(
   );
 }
 
+async function readLinkedProduct(slug: string): Promise<CatalogProduct | null> {
+  const product = await readCatalogProductBySlug(slug);
+  if (product) return product;
+  return (
+    (await fetchShagunEnvelopesBase()).find((item) => item.slug === slug) ??
+    null
+  );
+}
+
 // Metadata and the page share one lookup and one visitor-pricing operation per
 // render. Only the base product enters the persistent cache above.
 export const fetchErpProductBySlug = cache(
   async (slug: string): Promise<CatalogProduct | null> =>
-    applyResellerPricingToProduct(await readCatalogProductBySlug(slug)),
+    applyResellerPricingToProduct(await readLinkedProduct(slug)),
 );
 
 /** Preserve curated order, skipping duplicate and unpublished product slugs. */
@@ -416,6 +466,7 @@ export async function fetchErpProductsBySlugs(
   if (!requested.length) return [];
   const products = await readCatalogProductsBySlugs(requested);
   const bySlug = new Map(products.map((product) => [product.slug, product]));
+  if (bySlug.size < requested.length) await addWebEnvelopes(bySlug);
   const ordered = requested.flatMap((slug) => {
     const product = bySlug.get(slug);
     return product ? [product] : [];
@@ -427,7 +478,7 @@ export async function fetchErpProductsBySlugs(
 export async function fetchErpProductImages(
   slug: string,
 ): Promise<string[] | null> {
-  return (await readCatalogProductBySlug(slug))?.images ?? null;
+  return (await readLinkedProduct(slug))?.images ?? null;
 }
 
 /** Rank the full published catalogue using the prices this visitor sees. */

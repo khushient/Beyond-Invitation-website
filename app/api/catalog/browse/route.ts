@@ -6,7 +6,7 @@ import {
 import {
   CATALOG_PRICES,
   CATALOG_SORTS,
-  CATALOG_ITEM_CATEGORIES,
+  SHAGUN_WEB_CATEGORY,
   COLLECTION_PAGE_SIZE,
   type CatalogBrowseOptions,
 } from "@/lib/catalog-browse-options";
@@ -82,15 +82,16 @@ export async function GET(request: Request) {
   } else {
     const category = q.get("category");
     const subjects = q.get("subjects")?.split(",");
-    const itemCategories = q.get("itemCategories")?.split(",");
+    const webCategory = q.get("webCategory");
     if (
       (category && !categories.includes(category)) ||
       (subjects &&
         (subjects.length > 8 ||
           subjects.some((s) => !s.trim() || s.length > 100))) ||
-      (itemCategories &&
-        (itemCategories.length > CATALOG_ITEM_CATEGORIES.length ||
-          itemCategories.some((category) => !CATALOG_ITEM_CATEGORIES.includes(category as typeof CATALOG_ITEM_CATEGORIES[number])))) ||
+      q.has("itemCategories") ||
+      (webCategory !== null &&
+        (webCategory !== SHAGUN_WEB_CATEGORY ||
+          q.getAll("webCategory").length !== 1 || category || subjects)) ||
       (price &&
         !CATALOG_PRICES.includes(
           price as CatalogBrowseOptions["price"] & string,
@@ -105,7 +106,7 @@ export async function GET(request: Request) {
           offset,
           category: (category || undefined) as CatalogBrowseOptions["category"],
           subjects,
-          itemCategories,
+          webCategory: webCategory ?? undefined,
           price: (price || undefined) as CatalogBrowseOptions["price"],
           sort: (sort || undefined) as CatalogBrowseOptions["sort"],
         }),

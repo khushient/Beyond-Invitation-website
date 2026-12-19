@@ -3,15 +3,14 @@ import { notFound } from "next/navigation";
 import { SHAGUN_ENVELOPES_ENABLED } from "@/lib/storefront-availability";
 
 import { loadCatalogPage, type CatalogSearchParams } from "@/lib/catalog-page";
-import type { CatalogScope } from "@/lib/catalog-browse-options";
+import { SHAGUN_WEB_CATEGORY, type CatalogScope } from "@/lib/catalog-browse-options";
 import { getShagunEnvelopesMetadata, SHAGUN_ENVELOPES_DESCRIPTION, SHAGUN_ENVELOPES_PATH } from "@/lib/shagun-envelopes-seo";
 import CollectionPageShell from "@/components/CollectionPageShell";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-// Published envelopes are classified by item category, with no subject assigned.
-const SCOPE: CatalogScope = { itemCategories: ["Envelopes", "Sagun Envelopes"] };
+const SCOPE: CatalogScope = { webCategory: SHAGUN_WEB_CATEGORY };
 type PageProps = { searchParams: Promise<CatalogSearchParams> };
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {

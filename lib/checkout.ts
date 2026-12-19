@@ -1,4 +1,4 @@
-import { buildErpProductList, type ErpProduct } from "@/lib/catalog";
+import { buildErpProductList, fetchShagunEnvelopesBase, type ErpProduct } from "@/lib/catalog";
 import {
   getProductQuantityRules,
   isValidProductQuantity,
@@ -70,7 +70,7 @@ export function parseCheckoutItems(input: unknown): CheckoutLineInput[] {
 /**
  * Resolve client cart lines against the live product catalogue. The client
  * only supplies item code / slug + quantity; prices are looked up here so a
- * tampered client can never dictate the amount. One cached catalogue read.
+ * tampered client can never dictate the amount.
  *
  * If a reseller is active (referral cookie), the same margin rule used for
  * display is applied here, so the charge always equals what was shown.
@@ -87,6 +87,16 @@ export async function resolveCartProducts(
   for (const p of catalogue) {
     byCode.set(p.itemCode, p);
     bySlug.set(p.slug, p);
+  }
+
+  // Keep ordinary checkouts independent of the web-category lookup.
+  if (requestedItems.some(({ itemCode, slug }) =>
+    !(itemCode && byCode.has(itemCode)) && !(slug && bySlug.has(slug)),
+  )) {
+    for (const product of await fetchShagunEnvelopesBase()) {
+      if (!byCode.has(product.itemCode)) byCode.set(product.itemCode, product);
+      if (!bySlug.has(product.slug)) bySlug.set(product.slug, product);
+    }
   }
 
   const marginPercent =

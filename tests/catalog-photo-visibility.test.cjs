@@ -16,6 +16,7 @@ function catalog(client, storefront = {}) {
     "react": { cache: fn => fn },
     "next/cache": { unstable_cache: fn => fn },
     "@/lib/supabase/server": { getSupabaseServerClient: () => client },
+    "@/lib/shagun-envelope-products": { readShagunEnvelopeRows: async () => [] },
     "@/lib/catalog-pricing": { applyCatalogDetails: async rows => rows },
     "@/lib/storefront-data": {
       readStorefrontRows: async () => null,
