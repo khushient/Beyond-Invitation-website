@@ -1,4 +1,3 @@
-import { withAdminApi } from "@/lib/admin-auth";
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidatePath } from "next/cache";
 import { BlogError } from "@/lib/blog";
@@ -26,7 +25,7 @@ function failure(error: unknown) {
     { status: error instanceof BlogError ? error.status : 503, headers },
   );
 }
-export const GET = withAdminApi(async (request: NextRequest) => {
+export async function GET(request: NextRequest) {
   try {
     const signal = AbortSignal.any([
       request.signal,
@@ -42,7 +41,7 @@ export const GET = withAdminApi(async (request: NextRequest) => {
   } catch (error) {
     return failure(error);
   }
-});
+}
 async function save(request: NextRequest, editing: boolean) {
   try {
     checkBlogOrigin(request);
@@ -81,5 +80,5 @@ async function save(request: NextRequest, editing: boolean) {
     return failure(error);
   }
 }
-export const POST = withAdminApi((request: NextRequest) => save(request, false));
-export const PATCH = withAdminApi((request: NextRequest) => save(request, true));
+export const POST = (request: NextRequest) => save(request, false);
+export const PATCH = (request: NextRequest) => save(request, true);

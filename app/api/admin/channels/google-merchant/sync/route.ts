@@ -1,15 +1,15 @@
-import { withAdminApi } from "@/lib/admin-auth";
 import { NextResponse } from "next/server";
-import { merchantErrorResponse, merchantHeaders, requireRetrievalRequest } from "@/lib/channels/google-merchant/access";
+import { merchantErrorResponse, merchantHeaders, requireMerchantWorkspaceAccess, requireRetrievalRequest } from "@/lib/channels/google-merchant/access";
 import { retrieveMerchantDashboard } from "@/lib/channels/google-merchant/service";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-export const POST = withAdminApi(async (request: Request) => {
+export async function POST(request: Request) {
   try {
+    const actor = await requireMerchantWorkspaceAccess(request.headers);
     await requireRetrievalRequest(request);
-    return NextResponse.json(await retrieveMerchantDashboard(), { headers: merchantHeaders });
+    return NextResponse.json(await retrieveMerchantDashboard(actor.id), { headers: merchantHeaders });
   } catch (error) { return merchantErrorResponse(error); }
-});
+}

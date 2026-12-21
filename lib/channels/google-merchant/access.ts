@@ -1,9 +1,28 @@
 import "server-only";
 
 import { NextResponse } from "next/server";
+import { FulfillmentAdminError, getFulfillmentAdmin } from "@/lib/admin-auth";
 import { ChannelError } from "@/lib/channels/core/types";
+import { isLocalMerchantMockRequest } from "./local-workspace";
+export { isLocalMerchantMockEnvironment, isLocalMerchantMockRequest } from "./local-workspace";
 
 export const merchantHeaders = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" };
+
+/** Live data always uses the existing server-managed staff boundary. */
+export async function requireMerchantAdmin() {
+  try { return await getFulfillmentAdmin(); }
+  catch (error) {
+    if (error instanceof FulfillmentAdminError) {
+      throw new ChannelError(error.code, error.status === 401 ? "Sign in to access Channel Management." : "An administrator account is required for Channel Management.", error.status);
+    }
+    throw new ChannelError("AUTH_UNAVAILABLE", "Administrator sign-in is temporarily unavailable.");
+  }
+}
+
+export async function requireMerchantWorkspaceAccess(requestHeaders?: Pick<Headers, "get">) {
+  if (isLocalMerchantMockRequest(requestHeaders)) return { id: "local-mock" };
+  return requireMerchantAdmin();
+}
 
 export function merchantErrorResponse(error: unknown) {
   // Upstream errors and database details must never be serialized to the browser.

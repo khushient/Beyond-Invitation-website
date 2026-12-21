@@ -26,6 +26,7 @@ export async function readBlogBody(request: Request, limit = BLOG_MAX_BODY) {
 }
 
 export function checkBlogOrigin(request: Request) {
+  // Match the explicitly deferred authentication policy of the existing admin.
   if (request.headers.get("origin") !== new URL(request.url).origin)
     throw new BlogError(
       "Open the admin on this website to save articles or images.",

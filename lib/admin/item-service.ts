@@ -1,5 +1,4 @@
 import "server-only";
-import { requireAdmin } from "@/lib/admin-auth";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -65,7 +64,6 @@ export async function loadItemContext(
   includeImages = false,
   options: { signal?: AbortSignal; editor?: boolean; itemId?: string } = {},
 ): Promise<{ companies: Company[]; context: ItemContext }> {
-  await requireAdmin();
   const db = getSupabaseAdminClient();
   let companyQuery = db
     .from("companies")
@@ -141,7 +139,6 @@ export async function loadItemContext(
 
 /** Price imports need only identifiers, timestamps and the two prices. */
 export async function loadPriceContext(companyId: string): Promise<ItemContext> {
-  await requireAdmin();
   const db = getSupabaseAdminClient();
   const { data, error } = await db.from("companies").select("id")
     .eq("id", companyId).eq("is_active", true).maybeSingle();
@@ -156,7 +153,6 @@ export async function loadItemLibrary(
   requestedCompany?: string,
   signal?: AbortSignal,
 ): Promise<AdminLibraryData> {
-  await requireAdmin();
   const db = getSupabaseAdminClient();
   let query = db
     .from("companies")
@@ -371,15 +367,11 @@ export function verifyPreview(
     );
 }
 
-class ItemConflict extends Error {}
-
 /** Each item write is conditional. Completed rows remain committed if another row fails. */
 export async function commitItemPlan(
   plan: ImportPlan,
-  db?: ReturnType<typeof getSupabaseAdminClient>,
+  db = getSupabaseAdminClient(),
 ): Promise<ImportResult> {
-  await requireAdmin();
-  db ??= getSupabaseAdminClient();
   const result: ImportResult = {
     rows: [],
     created: 0,
@@ -421,7 +413,7 @@ export async function commitItemPlan(
             matches.length > 1 ||
             matches.some((candidate) => candidate.is_active === false)
           )
-            throw new ItemConflict(
+            throw new Error(
               `The reference ${reference.name} changed. Preview again.`,
             );
           if (matches.length) refId = matches[0].id;
@@ -450,11 +442,10 @@ export async function commitItemPlan(
           .ilike("name", row.designNo.replace(/[%_\\]/g, "\\$&"));
         if (readError) throw new Error(readError.message);
         if (matches?.length)
-          throw new ItemConflict(
+          throw new Error(
             "This design was created after preview. Preview again.",
           );
         const { error } = await db.from("items").insert(patch);
-        if (error?.code === "23505") throw new ItemConflict("Duplicate design number or item code. Preview again.");
         if (error) throw new Error(error.message);
         result.created++;
         result.rows.push({
@@ -472,7 +463,7 @@ export async function commitItemPlan(
           .select("id");
         if (error) throw new Error(error.message);
         if (data?.length !== 1)
-          throw new ItemConflict("The item changed after preview. Preview again.");
+          throw new Error("The item changed after preview. Preview again.");
         result.updated++;
         result.rows.push({
           row: row.row,
@@ -486,8 +477,7 @@ export async function commitItemPlan(
         row: row.row,
         designNo: row.designNo,
         status: "failed",
-        message: error instanceof ItemConflict
-          ? error.message : "Could not save this row. Refresh the library and preview again.",
+        message: (error as Error).message,
       });
     }
   }

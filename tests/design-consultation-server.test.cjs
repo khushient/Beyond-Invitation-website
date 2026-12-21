@@ -49,9 +49,6 @@ function harness({ insertError } = {}) {
     },
   };
   const service = load("lib/contact-enquiries.ts", {
-    "@/lib/supabase/auth-server": { getSupabaseAuthServerClient: async () => ({
-      auth: { getUser: async () => ({ data: { user: { id: "11111111-2222-4333-8444-555555555555", app_metadata: { role: "admin" } } } }) },
-    }) },
     "@/lib/supabase/admin": { getSupabaseAdminClient: () => db },
   });
   return { service, rows, get inserts() { return inserts; } };

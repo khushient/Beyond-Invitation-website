@@ -1,10 +1,8 @@
 import "server-only";
-import { requireAdmin } from "@/lib/admin-auth";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 
 /** Stable, paginated galleries scoped to the requested company and item IDs. */
 export async function loadItemGalleries(companyId: string, itemIds: string[], signal: AbortSignal) {
-  await requireAdmin();
   const db = getSupabaseAdminClient();
   const galleries = new Map<string, string[]>();
   let nextChunk = 0;

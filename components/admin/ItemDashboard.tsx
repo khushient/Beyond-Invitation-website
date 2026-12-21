@@ -1,7 +1,5 @@
 "use client";
 
-import AdminUsersLink from "./AdminUsersLink";
-
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { BRAND_LOGO } from "@/lib/site-config";
@@ -481,7 +479,6 @@ export default function ItemDashboard() {
           <ShoppingCart size={18} aria-hidden="true" />
           Shopping activity
         </a>
-        <AdminUsersLink />
         <div className={styles.sidebarLabel}>CHANNEL MANAGEMENT</div>
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a href="/admin/channels/google-merchant" className={styles.navButton}><Network size={18} />Google Merchant Center</a>

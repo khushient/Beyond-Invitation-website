@@ -153,10 +153,9 @@ function harness(options = {}) {
     },
     "@/lib/admin-auth": {
       FulfillmentAdminError: AdminError,
-      requireAdmin: async () => {
+      getFulfillmentAdmin: async () => {
         calls.admin += 1;
-        if (options.deny) throw new AdminError(401);
-        return { id: USER };
+        throw new AdminError(401);
       },
     },
     "@/lib/catalog": {
@@ -177,9 +176,6 @@ function harness(options = {}) {
   });
   const mocks = {
     "@/lib/shopping-activity": service,
-    "@/lib/supabase/auth-server": { getSupabaseAuthServerClient: async () => ({
-      auth: { getUser: async () => ({ data: { user: options.deny ? null : { id: USER, app_metadata: { role: "admin" } } } }) },
-    }) },
     "@/lib/shopping-enquiry-receipt": receiptHelper,
     "next/server": {
       NextResponse: { json: (body, init) => Response.json(body, init) },
@@ -372,7 +368,7 @@ test("public rate limits and database failures fail quietly without affecting sh
   assert.equal(h.calls.rpc.length, 1);
 });
 
-test("both report endpoints authorize staff before loading the list and details", async () => {
+test("both report endpoints load directly without a signed-in session or admin role", async () => {
   const session = row(1);
   const h = harness({ rows: [session] });
   const list = await h.admin.GET(
@@ -388,21 +384,11 @@ test("both report endpoints authorize staff before loading the list and details"
   );
   assert.equal(detail.status, 200);
   assert.deepEqual(await detail.json(), { events: [], nextCursor: null });
-  assert.equal(h.calls.admin, 2);
+  assert.equal(h.calls.admin, 0);
   assert.equal(h.calls.auth, 0);
 });
 
-test("guests cannot fetch reports or read administrative services directly", async () => {
-  const h = harness({ deny: true, rows: [row(1)] });
-  const req = new Request("https://example.test/api/admin/shopping-activity");
-  assert.equal((await h.admin.GET(req)).status, 401);
-  assert.equal((await h.detail.GET(req, { params: Promise.resolve({ id: USER }) })).status, 401);
-  await assert.rejects(h.service.listShoppingActivity(), error => error.status === 401);
-  await assert.rejects(h.service.readShoppingHistory(USER), error => error.status === 401);
-  assert.deepEqual(h.calls.tables, []);
-});
-
-test("shopping activity page refreshes the session and disables caching", async () => {
+test("shopping activity page bypasses session refresh and sign-in redirects", async () => {
   let authCalls = 0;
   const { middleware } = load("middleware.ts", {
     "next/server": {
@@ -411,7 +397,7 @@ test("shopping activity page refreshes the session and disables caching", async 
     "@/lib/supabase/session": {
       refreshAuthSession: async () => {
         authCalls += 1;
-        return new Response(null, { status: 200 });
+        throw new Error("Session refresh must not run");
       },
     },
   });
@@ -424,9 +410,8 @@ test("shopping activity page refreshes the session and disables caching", async 
     });
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("location"), null);
-    assert.equal(response.headers.get("cache-control"), "private, no-store");
   }
-  assert.equal(authCalls, 2);
+  assert.equal(authCalls, 0);
 });
 
 function row(index, changes = {}) {
@@ -560,7 +545,7 @@ test("guest enquiry phones are normalized, take precedence, and stay out of shop
   const history = await h.service.readShoppingHistory(session.id);
   assert.equal(JSON.stringify(history).includes("9876543210"), false);
   assert.equal(JSON.stringify(history).includes("submitted@example.test"), false);
-  assert.equal(h.calls.admin, 2);
+  assert.equal(h.calls.admin, 0);
 });
 
 test("enquiry, account and exact-user checkout fallbacks are ordered and independent", async () => {

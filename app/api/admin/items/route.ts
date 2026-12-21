@@ -1,4 +1,3 @@
-import { withAdminApi } from "@/lib/admin-auth";
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import {
@@ -28,7 +27,7 @@ const headers = {
   "Cache-Control": "private, no-store",
   "X-Robots-Tag": "noindex, nofollow",
 };
-export const GET = withAdminApi(async (request: NextRequest) => {
+export async function GET(request: NextRequest) {
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(12000)]);
   try {
     const companyId =
@@ -91,14 +90,15 @@ export const GET = withAdminApi(async (request: NextRequest) => {
       {
         error: signal.aborted
           ? "The catalogue took too long to respond. Please retry."
-          : error instanceof CategoryPdfError ? error.message : "The catalogue is temporarily unavailable.",
+          : (error as Error).message,
       },
       { status: signal.aborted ? 504 : error instanceof CategoryPdfError ? error.status : 503, headers },
     );
   }
-});
+}
 
-export const POST = withAdminApi(async (request: NextRequest) => {
+export async function POST(request: NextRequest) {
+  // Same CSRF boundary as imports; admin authentication is intentionally deferred.
   if (request.headers.get("origin") !== new URL(request.url).origin)
     return NextResponse.json(
       { error: "Open the dashboard on this site to add products." },
@@ -143,7 +143,7 @@ export const POST = withAdminApi(async (request: NextRequest) => {
   } catch (error) {
     return NextResponse.json(
       {
-        error: error instanceof ItemCreateError ? error.message : "The item service is temporarily unavailable.",
+        error: (error as Error).message,
         issues: error instanceof ItemCreateError ? error.issues : [],
       },
       {
@@ -152,9 +152,9 @@ export const POST = withAdminApi(async (request: NextRequest) => {
       },
     );
   }
-});
+}
 
-export const PATCH = withAdminApi(async (request: NextRequest) => {
+export async function PATCH(request: NextRequest) {
   if (request.headers.get("origin") !== new URL(request.url).origin)
     return NextResponse.json(
       { error: "Open the dashboard on this site to edit items." },
@@ -207,7 +207,7 @@ export const PATCH = withAdminApi(async (request: NextRequest) => {
   } catch (error) {
     return NextResponse.json(
       {
-        error: error instanceof ItemCreateError ? error.message : "The item service is temporarily unavailable.",
+        error: (error as Error).message,
         issues: error instanceof ItemCreateError ? error.issues : [],
       },
       {
@@ -216,4 +216,4 @@ export const PATCH = withAdminApi(async (request: NextRequest) => {
       },
     );
   }
-});
+}

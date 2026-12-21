@@ -8,7 +8,7 @@ Run `supabase/migrations/20260922_blog_posts.sql` in the **Supabase SQL editor**
 
 The application uses the existing `NEXT_PUBLIC_SUPABASE_URL`, public anonymous/publishable key, and server-only `SUPABASE_SECRET_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`). No new application secrets are needed. Storefront blog reads use the public role and row-level security. Admin writes use the existing server-only client.
 
-The blog list, editors, draft and publishing APIs and image uploads require [administrator access](ADMIN_ACCESS_SETUP.md). The public journal still serves published posts only.
+**Admin access follows the existing, intentionally deferred authentication policy documented in `ADMIN_ITEMS.md`.** `/admin/blogs` and `/api/admin/blogs*` currently have no authentication. Same-origin write checks and noindex headers are present but do not restrict who can administer blogs. Apply the future admin permission check to the blog list, editor, read/write API and image API alongside the item routes.
 
 ## Write and publish
 

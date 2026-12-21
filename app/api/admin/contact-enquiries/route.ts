@@ -1,11 +1,10 @@
-import { withAdminApi } from "@/lib/admin-auth";
 import { NextResponse } from "next/server";
 import { ContactEnquiryError, contactEnquiryHeaders, listContactEnquiries } from "@/lib/contact-enquiries";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export const GET = withAdminApi(async (request: Request) => {
+export async function GET(request: Request) {
   try {
     const result = await listContactEnquiries(new URL(request.url).searchParams.get("cursor"));
     return NextResponse.json(result, { headers: contactEnquiryHeaders });
@@ -15,4 +14,4 @@ export const GET = withAdminApi(async (request: Request) => {
       { status: error instanceof ContactEnquiryError ? error.status : 503, headers: contactEnquiryHeaders },
     );
   }
-});
+}

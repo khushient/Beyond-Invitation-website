@@ -1,5 +1,4 @@
 import "server-only";
-import { requireAdmin } from "@/lib/admin-auth";
 
 import { createHash, randomBytes } from "node:crypto";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -453,7 +452,6 @@ async function contactsFor(page: SessionRow[], db: ReturnType<typeof getSupabase
 export async function listShoppingActivity(
   value?: string | null,
 ): Promise<ShoppingActivityPage> {
-  await requireAdmin();
   const after = cursor(value);
   const db = getSupabaseAdminClient();
   let query = db
@@ -507,7 +505,6 @@ export async function readShoppingHistory(
   id: string,
   value?: string | null,
 ): Promise<ShoppingHistoryPage> {
-  await requireAdmin();
   if (!UUID.test(id))
     throw new ShoppingActivityError("Shopping session not found.", 404);
   const after = cursor(value);

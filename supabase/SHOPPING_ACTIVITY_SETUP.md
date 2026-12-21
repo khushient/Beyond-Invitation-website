@@ -16,7 +16,7 @@ The new SQL has not been applied to the live project by this code change. Until 
 - A 90-day HttpOnly, SameSite=Lax browser identifier is created only when there is something to record. It is Secure in production. Its initial value is the random first request UUID so a lost first response can be retried safely.
 - Signed-in ownership is verified with Supabase Auth. The client identity header only detects account changes; it cannot impersonate a user. Guests retain a session reference, with submitted contact details available only when an enquiry has been linked.
 - Stored product data is limited to slugs and quantities. Product names, images and current prices are read from the catalogue for the report. Contact details are read from the linked enquiry, account or checkout; they are not copied into events or sent in shopping snapshot bodies.
-- The shopping activity page and both report endpoints require [administrator access](../docs/ADMIN_ACCESS_SETUP.md).
+- The shopping activity page and both report endpoints open directly without sign-in, role checks or an admin allowlist, matching the requested admin workflow.
 - Database tables have RLS enabled, no public/customer policies, and privileges granted only to `service_role`. The recording and cleanup functions are executable only by the service role or database owner.
 - The public endpoint has per-process limits of 120 requests per minute per hashed source IP and 5,000 requests per minute overall. No IP address is stored in the database. The deployment proxy must replace forwarded-IP headers. These limits are best-effort on distributed/serverless hosts; configure an edge/WAF rate limit on this endpoint if additional protection is needed.
 
@@ -60,7 +60,7 @@ Changing consent to Essential only stops new collection and clears both the Http
 
 ## Verification
 
-Run the local mocked client, server and admin tests before deployment. They do not contact the live database or create visitor records. After installation, verify the new tables and function permissions in the project, then use a non-production deployment with synthetic products/accounts to exercise a cart change, wishlist change, retry, sign-out and consent withdrawal. Confirm the shopping activity page and both report endpoints require a signed-in administrator, and existing shopping still works when collection fails.
+Run the local mocked client, server and admin tests before deployment. They do not contact the live database or create visitor records. After installation, verify the new tables and function permissions in the project, then use a non-production deployment with synthetic products/accounts to exercise a cart change, wishlist change, retry, sign-out and consent withdrawal. Confirm the shopping activity page and both report endpoints load without a signed-in session, and existing shopping still works when collection fails.
 
 Both SQL migrations were also executed against an isolated in-memory Postgres engine. Checks cover validation, initial observations, deltas, empty snapshots, unchanged timestamps, retry conflicts, restricted roles, account deletion, bounded cleanup, contact-only attachment, source deletion and stale contact replays. To repeat without changing repository dependencies, run from the repository root in PowerShell:
 

@@ -9,7 +9,6 @@ export async function getSupabaseAuthServerClient() {
   const store = await cookies();
   const { url, key } = getSupabaseAuthConfig();
   return createServerClient(url, key, {
-    global: { fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }) },
     cookies: {
       getAll: () => store.getAll(),
       setAll(cookiesToSet) {

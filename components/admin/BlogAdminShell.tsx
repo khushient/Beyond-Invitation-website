@@ -1,6 +1,4 @@
 "use client";
-
-import AdminUsersLink from "./AdminUsersLink";
 import Image from "next/image";
 import Link from "next/link";
 import { BRAND_LOGO } from "@/lib/site-config";
@@ -72,7 +70,6 @@ export default function BlogAdminShell({
           <ShoppingCart size={18} aria-hidden="true" />
           Shopping activity
         </Link>
-        <AdminUsersLink onClick={navigate} />
         <div className={styles.sidebarLabel}>CHANNEL MANAGEMENT</div>
         <Link href="/admin/channels/google-merchant" className={styles.navButton} onClick={navigate}><Network size={18} />Google Merchant Center</Link>
         <div className={styles.sidebarNote}>

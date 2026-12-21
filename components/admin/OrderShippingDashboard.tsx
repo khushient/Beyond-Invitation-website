@@ -1,11 +1,12 @@
 "use client";
 
-import OrderShell from "./AdminWorkspace";
-
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { Check, CircleAlert, LoaderCircle, Package, RefreshCw, Search } from "lucide-react";
+import { BRAND_LOGO } from "@/lib/site-config";
+import { BookOpen, Check, CircleAlert, LayoutGrid, LoaderCircle, Mail, MessageSquare, Network, Package, RefreshCw, Search, ShoppingCart, Truck } from "lucide-react";
 import type { FulfillmentOrder, FulfillmentState, ShipmentPackage, QuickFulfillmentQuote, QuickBookingState } from "@/lib/fulfillment-types";
+import workspace from "./ItemDashboard.module.css";
 import styles from "./OrderShipping.module.css";
 import OrderPrintingFiles from "./OrderPrintingFiles";
 
@@ -44,7 +45,34 @@ function deliveryMapUrl(order: FulfillmentOrder): string | null {
   return url.toString();
 }
 
-export { OrderShell };
+export function OrderShell({ children, title = "Order shipping" }: { children: ReactNode; title?: string }) {
+  return <div className={workspace.app}>
+    <aside className={workspace.sidebar}>
+      <Link href="/admin" className={workspace.brand}>
+        <Image src={BRAND_LOGO.src} alt="" width={56} height={42} className={workspace.brandMark} />
+        <span>Beyond Invitation<small>ADMIN WORKSPACE</small></span>
+      </Link>
+      <div className={workspace.sidebarLabel}>WORKSPACE</div>
+      <Link href="/admin" className={workspace.navButton}><LayoutGrid size={18} />All items</Link>
+      <Link href="/admin/blogs" className={workspace.navButton}><BookOpen size={18} />Blogs</Link>
+      <Link href="/admin/orders" className={workspace.navActive} aria-current="page"><Package size={18} />Orders</Link>
+      <Link href="/admin/order-help" className={workspace.navButton}><MessageSquare size={18} />Order help</Link>
+      <Link href="/admin/contact-enquiries" className={workspace.navButton}><Mail size={18} />Contact enquiries</Link>
+      <Link href="/admin/shopping-activity" className={workspace.navButton}><ShoppingCart size={18} aria-hidden="true" />Shopping activity</Link>
+      <div className={workspace.sidebarLabel}>CHANNEL MANAGEMENT</div>
+      <Link href="/admin/channels/google-merchant" className={workspace.navButton}><Network size={18} />Google Merchant Center</Link>
+      <div className={workspace.sidebarNote}><Truck size={19} /><p>Prepare each paid order<br />for its next journey.</p></div>
+      <div className={workspace.adminLabel}>ADMIN WORKSPACE <span>/admin</span></div>
+    </aside>
+    <div className={workspace.workspace}>
+      <header className={workspace.topbar}>
+        <span>Workspace <span className={workspace.slash}>/</span> <strong>{title}</strong></span>
+        <Link href="/account" className={styles.accountLink}>My account</Link>
+      </header>
+      <main className={`${workspace.content} ${styles.content}`}>{children}</main>
+    </div>
+  </div>;
+}
 
 function ModeBadge({ mode }: { mode: FulfillmentOrder["paymentMode"] }) {
   return <span className={`${styles.badge} ${mode === "live" ? styles.live : styles.test}`}>
@@ -269,7 +297,7 @@ function OrderDetails({ order, onUpdate, onReload, canManageShipments }: {
       <form className={styles.packageForm} onSubmit={createShipment}>
         <h3>Packed parcel measurements</h3>
         <p>Measure the final parcel, including its packaging.</p>
-        {!canManageShipments && <p className={styles.help}><Link href="/sign-in?next=%2Fadmin%2Forders">Sign in to create or link shipments.</Link></p>}
+        {!canManageShipments && <p className={styles.help}>You can view orders without signing in. <Link href="/sign-in?next=%2Fadmin%2Forders">Sign in to create or link shipments.</Link></p>}
         <p className={styles.notice}>The final courier charge may change with packed measurements. The customer’s payment stays unchanged.</p>
         <fieldset disabled={!canManageShipments || !!busy || !order.canCreateShipment || mustRefresh} className={styles.measurements}>
           {([

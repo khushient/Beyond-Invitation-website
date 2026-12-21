@@ -1,7 +1,5 @@
 "use client";
 
-import AdminUsersLink from "./AdminUsersLink";
-
 import {
   useCallback,
   useEffect,
@@ -205,7 +203,6 @@ function ActivityShell({ children }: { children: ReactNode }) {
             <ShoppingCart size={18} aria-hidden="true" />
             Shopping activity
           </Link>
-          <AdminUsersLink />
           <Link
             href="/admin/channels/google-merchant"
             className={workspace.navButton}

@@ -1,7 +1,5 @@
 "use client";
 
-import AdminUsersLink from "./AdminUsersLink";
-
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -54,7 +52,6 @@ function HelpShell({ children }: { children: ReactNode }) {
       <Link href="/admin/order-help" className={workspace.navActive} aria-current="page"><MessageSquare size={18} aria-hidden="true" />Order help</Link>
       <Link href="/admin/contact-enquiries" className={workspace.navButton}><Mail size={18} aria-hidden="true" />Contact enquiries</Link>
       <Link href="/admin/shopping-activity" className={workspace.navButton}><ShoppingCart size={18} aria-hidden="true" />Shopping activity</Link>
-      <AdminUsersLink />
       <div className={workspace.sidebarLabel}>CHANNEL MANAGEMENT</div>
       <Link href="/admin/channels/google-merchant" className={workspace.navButton}><Network size={18} aria-hidden="true" />Google Merchant Center</Link>
       <div className={workspace.sidebarNote}><MessageSquare size={19} aria-hidden="true" /><p>Customer questions,<br />kept with their orders.</p></div>

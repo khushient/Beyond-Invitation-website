@@ -39,7 +39,7 @@ Existing settings are reused:
 SHIPROCKET_EMAIL=your-api-user-email
 SHIPROCKET_PASSWORD=your-api-user-password
 SHIPROCKET_PICKUP_LOCATION=exact-saved-pickup-nickname
-# Configure website staff access separately as described in ADMIN_ACCESS_SETUP.md.
+ADMIN_USER_IDS=verified-supabase-user-uuid
 GOOGLE_MAPS_API_KEY=your-server-side-google-geocoding-key
 ```
 

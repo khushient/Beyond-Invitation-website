@@ -20,16 +20,18 @@ function harness(host = "localhost:3000") {
   return { events, headers: headerBag, module: file => load(file, mocks) };
 }
 
-test("localhost development mock also requires Supabase login", async t => {
+test("explicit localhost development mock page and GET work without Supabase login", async t => {
   environment(t, { NODE_ENV: "development", GOOGLE_MERCHANT_MODE: "mock" });
   const h = harness();
   const response = await h.module("app/api/admin/channels/google-merchant/route.ts").GET(new Request("http://localhost:3000/api/admin/channels/google-merchant", { headers: h.headers }));
-  assert.equal(response.status, 401);
-  await assert.rejects(h.module("app/admin/channels/google-merchant/page.tsx").default({}), /NEXT_REDIRECT/);
-  assert.deepEqual(h.events, ["auth", "auth"]);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).mode, "mock");
+  const page = await h.module("app/admin/channels/google-merchant/page.tsx").default();
+  assert.equal(typeof page.type, "function");
+  assert.deepEqual(h.events, ["mock-read"]);
 });
 
-test("live, production, deployed and public-host requests require administrator authentication", async t => {
+test("live, production, deployed and public-host requests get only the public file workspace", async t => {
   environment(t, { NODE_ENV: "development", GOOGLE_MERCHANT_MODE: "mock" });
   for (const changes of [
     { GOOGLE_MERCHANT_MODE: "live" }, { NODE_ENV: "production" }, { VERCEL: "1" }, { VERCEL_ENV: "preview" }, { host: "public.example" },
@@ -40,8 +42,11 @@ test("live, production, deployed and public-host requests require administrator 
     changes.VERCEL_ENV ? process.env.VERCEL_ENV = changes.VERCEL_ENV : delete process.env.VERCEL_ENV;
     const h = harness(changes.host || "localhost:3000");
     const response = await h.module("app/api/admin/channels/google-merchant/route.ts").GET(new Request("http://localhost:3000/api/admin/channels/google-merchant", { headers: h.headers }));
-    assert.equal(response.status, 401);
-    assert.equal((await response.json()).code, "SIGN_IN_REQUIRED");
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      mode: "disabled", retrievalEnabled: false, connectionStatus: "file_workspace",
+      snapshot: { account: null, dataSources: null, products: null, lastSuccessAt: null, lastError: null, lastRun: null },
+    });
     assert.deepEqual(h.events, ["auth"]);
     const post = await h.module("app/api/admin/channels/google-merchant/sync/route.ts").POST(new Request("http://localhost:3000/api/admin/channels/google-merchant/sync", { method: "POST", headers: h.headers }));
     assert.equal(post.status, 401);
@@ -49,26 +54,28 @@ test("live, production, deployed and public-host requests require administrator 
   }
 });
 
-test("production guests must sign in before loading the dashboard", async t => {
+test("the production dashboard page renders on a public host without authentication", async t => {
   environment(t, { NODE_ENV: "production", GOOGLE_MERCHANT_MODE: "live", VERCEL: "1", VERCEL_ENV: "production" });
   const h = harness("public.example");
-  await assert.rejects(h.module("app/admin/channels/google-merchant/page.tsx").default({}), /NEXT_REDIRECT/);
-  assert.deepEqual(h.events, ["auth"]);
+  const page = await h.module("app/admin/channels/google-merchant/page.tsx").default();
+  assert.equal(typeof page.type, "function");
+  assert.deepEqual(page.props, {});
+  assert.deepEqual(h.events, []);
 });
 
-test("loopback, proxy and cross-origin headers cannot bypass the admin guard", async t => {
+test("mock host checks support loopback addresses and reject cross-origin or proxy rewrites", t => {
   environment(t, { NODE_ENV: "development", GOOGLE_MERCHANT_MODE: "mock" });
-  for (const host of ["localhost:3000", "127.0.0.1:3000", "[::1]:3000", "localhost.attacker.example", "public.example"]) {
-    const h = harness(host);
-    for (const extra of [{}, { origin: "https://attacker.example" }, { "x-forwarded-host": "localhost:3000" }]) {
-      const req = new Request("http://localhost:3000/api/admin/channels/google-merchant", { headers: { host, ...extra } });
-      assert.equal((await h.module("app/api/admin/channels/google-merchant/route.ts").GET(req)).status, 401);
-    }
-    assert.deepEqual(h.events, ["auth", "auth", "auth"]);
-  }
+  const { isLocalMerchantMockRequest } = harness().module("lib/channels/google-merchant/access.ts");
+  for (const host of ["localhost:3000", "127.0.0.1:3000", "[::1]:3000"])
+    assert.equal(isLocalMerchantMockRequest(new Headers({ host, "x-forwarded-host": host })), true);
+  for (const headers of [
+    { host: "localhost:3000", origin: "https://attacker.example" },
+    { host: "localhost:3000", "x-forwarded-host": "public.example" },
+    { host: "localhost.attacker.example" }, { host: "localhost@attacker.example" }, { host: "localhost/path" }, {},
+  ]) assert.equal(isLocalMerchantMockRequest(new Headers(headers)), false);
 });
 
-test("middleware skips Supabase only for public social-image paths in all environments", async t => {
+test("middleware skips Supabase only for exact public Merchant and social-image paths in all environments", async t => {
   environment(t, { NODE_ENV: "production", GOOGLE_MERCHANT_MODE: "live", VERCEL: "1", VERCEL_ENV: "production" });
   const events = [];
   const response = { cookies: { getAll: () => [] }, headers: new Headers() };
@@ -81,12 +88,12 @@ test("middleware skips Supabase only for public social-image paths in all enviro
     process.env.NODE_ENV = nodeEnv;
     for (const mode of ["live", "mock", "disabled", "enabled"]) {
       process.env.GOOGLE_MERCHANT_MODE = mode;
-      for (const path of ["/social/homepage", "/social/homepage/"]) {
+      for (const path of ["/admin/channels/google-merchant", "/admin/channels/google-merchant/", "/social/homepage", "/social/homepage/"]) {
         events.length = 0;
         await middleware(request(path));
         assert.deepEqual(events, ["next"]);
       }
-      for (const path of ["/admin/channels/google-merchant", "/admin/channels/google-merchant/", "/admin/orders", "/admin/channels", "/admin/channels/google-merchant/settings", "/admin/channels/google-merchant-other", "/social/homepage/private", "/social/homepage-other"]) {
+      for (const path of ["/admin/orders", "/admin/channels", "/admin/channels/google-merchant/settings", "/admin/channels/google-merchant-other", "/social/homepage/private", "/social/homepage-other"]) {
         events.length = 0;
         await middleware(request(path));
         assert.deepEqual(events, ["auth"]);

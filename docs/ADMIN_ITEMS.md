@@ -4,7 +4,7 @@ Open `/admin`. The item library reads live item records for the selected company
 
 The library initially loads compact item summaries. Full editable fields, reference options and the selected item's gallery load when opening the editor; CSV data loads when exporting. Read requests have a 12-second server deadline and a 15-second client deadline, including response-body loading. A failed or stalled request stops the spinner and offers **Retry**. Refreshing cancels the previous library request so an older response cannot replace newer results.
 
-The item dashboard, import and export tools, image and video routes, and all item APIs require [administrator access](ADMIN_ACCESS_SETUP.md). Write requests must also come from the same site.
+The dashboard and `/api/admin/*` intentionally have **no authentication yet**, as requested. They are not linked from customer navigation or the sitemap. `/admin` has noindex metadata and a robots exclusion. These measures do not restrict access: anyone who knows the URL can read, create and edit items, upload product photos and submit imports. Add the future admin permission check to both the page and every `/api/admin/*` route. Same-origin validation on write requests only addresses cross-site submissions; it is not authentication.
 
 ## Set product prices
 

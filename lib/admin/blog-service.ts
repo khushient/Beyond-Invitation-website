@@ -1,5 +1,4 @@
 import "server-only";
-import { requireAdmin } from "@/lib/admin-auth";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import {
   BLOG_SUMMARY_COLUMNS,
@@ -29,7 +28,6 @@ function databaseError(error: { code?: string; message: string }): never {
 }
 
 export async function listAdminBlogs(signal: AbortSignal) {
-  await requireAdmin();
   const db = getSupabaseAdminClient();
   const posts = [];
   for (let offset = 0; ; offset += 1000) {
@@ -47,7 +45,6 @@ export async function listAdminBlogs(signal: AbortSignal) {
 }
 
 export async function getAdminBlog(id: string, signal: AbortSignal) {
-  await requireAdmin();
   if (!BLOG_UUID.test(id)) throw new BlogError("Choose a valid article.");
   const { data, error } = await getSupabaseAdminClient()
     .from("blog_posts")
@@ -65,7 +62,6 @@ export async function saveBlog(
   editing: boolean,
   signal: AbortSignal,
 ) {
-  await requireAdmin();
   const input = parseBlogInput(body);
   const request = body as Record<string, unknown>;
   if (typeof request.id !== "string" || !BLOG_UUID.test(request.id))

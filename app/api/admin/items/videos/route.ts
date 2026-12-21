@@ -1,4 +1,3 @@
-import { withAdminApi } from "@/lib/admin-auth";
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { ItemCreateError } from "@/lib/admin/item-create";
@@ -8,7 +7,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" };
 
-export const POST = withAdminApi(async (request: NextRequest) => {
+export async function POST(request: NextRequest) {
   if (request.headers.get("origin") !== new URL(request.url).origin)
     return NextResponse.json({ error: "Open the dashboard on this site to add videos." }, { status: 403, headers });
   try {
@@ -27,8 +26,8 @@ export const POST = withAdminApi(async (request: NextRequest) => {
     }
     return NextResponse.json(result, { headers });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof ItemCreateError ? error.message : "The item service is temporarily unavailable." }, {
+    return NextResponse.json({ error: (error as Error).message }, {
       status: error instanceof ItemCreateError ? error.status : 503, headers,
     });
   }
-});
+}

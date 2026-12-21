@@ -1,8 +1,8 @@
 # Paid orders and Shiprocket
 
-Open **Orders** in the admin dashboard at `/admin/orders`. Viewing orders, downloading printing files and managing shipments require [administrator access](ADMIN_ACCESS_SETUP.md).
+Open `/admin/orders` from the Orders link in `/admin`. **Viewing orders does not require sign-in**, as requested for this admin workspace. Anyone who can reach the page or its listing API can read customer names, contact details, delivery addresses, order notes and order details. `noindex` and `no-store` are not access controls; protect the deployment externally if these details must remain private.
 
-Sign in with the same Supabase account used for shopping. The server checks staff access before reading orders or contacting shipping providers.
+Creating or linking a Shiprocket shipment still requires a verified Supabase user whose UUID is in the server-only `ADMIN_USER_IDS` comma-separated allowlist, or whose **server-managed** `app_metadata.role` is `admin`. Customer-editable `user_metadata` does not grant write access. Configure the allowlist separately in every deployment; `.env.local` only configures this machine.
 
 ## Staff workflow
 
@@ -25,13 +25,13 @@ Keep these server settings in the deployment environment:
 SHIPROCKET_EMAIL=your-api-user-email
 SHIPROCKET_PASSWORD=your-api-user-password
 SHIPROCKET_PICKUP_LOCATION=exact-saved-pickup-nickname
-# Configure website staff access separately as described in ADMIN_ACCESS_SETUP.md.
+ADMIN_USER_IDS=verified-supabase-user-uuid
 GOOGLE_MAPS_API_KEY=your-server-side-google-geocoding-key
 ```
 
 The Shiprocket API user needs permission to read pickup locations, rates, orders, courier options and tracking, create orders, and assign AWBs for Quick bookings. The selected pickup nickname must already exist in Shiprocket. This integration uses the live external API at `https://apiv2.shiprocket.in/v1/external`; it does not claim to be a Shiprocket sandbox. See the [official API documentation](https://apidocs.shiprocket.in/).
 
-Existing Supabase order storage and server credentials remain required. **No new database migration is required.** The existing `website_orders.shipping_address` JSONB snapshot stores trusted `paymentMode`, `paymentKeyId` and a `fulfillment` record. Direct customer database access remains protected by RLS; the backend serves the full order list only to authenticated staff. Only the backend writes orders.
+Existing Supabase order storage and server credentials remain required. **No new database migration is required.** The existing `website_orders.shipping_address` JSONB snapshot stores trusted `paymentMode`, `paymentKeyId` and a `fulfillment` record. Direct customer database access remains protected by RLS; the public admin listing uses the backend server client and deliberately exposes the order view independently of that RLS policy. Only the backend writes orders.
 
 Google address lookup requires the Geocoding API enabled in a Google Cloud project with billing enabled. Restrict the server key to the Geocoding API and, where the server has fixed outbound IP addresses, restrict it to those addresses. Browser-referrer restrictions do not work for this server request. Configure provider quotas for the deployment and keep the key out of `NEXT_PUBLIC_` variables. The old `GEOAPIFY_API_KEY` is no longer used. See [Google's setup instructions](https://developers.google.com/maps/documentation/geocoding/get-api-key).
 

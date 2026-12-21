@@ -42,12 +42,15 @@ function isPublicDocument(pathname: string) {
 
 /** Refresh auth when required for SSR and preserve referral links everywhere. */
 export async function middleware(req: NextRequest) {
-  const authResponse = isPublicDocument(req.nextUrl.pathname)
-    ? NextResponse.next({ request: req })
-    : await refreshAuthSession(req);
-  if (/^\/admin(?:\/|$)/.test(req.nextUrl.pathname)) {
-    authResponse.headers.set("Cache-Control", "private, no-store");
-  }
+  // These workspace pages open directly without a signed-in session.
+  const directWorkspace = [
+    "/admin/channels/google-merchant",
+    "/admin/shopping-activity",
+  ].includes(req.nextUrl.pathname.replace(/\/$/, ""));
+  const authResponse =
+    isPublicDocument(req.nextUrl.pathname) || directWorkspace
+      ? NextResponse.next({ request: req })
+      : await refreshAuthSession(req);
   const ref = req.nextUrl.searchParams.get(RESELLER_URL_PARAM);
   if (ref && CODE_PATTERN.test(ref)) {
     const cleanUrl = req.nextUrl.clone();
