@@ -1,4 +1,5 @@
 import "server-only";
+import { requireAdmin } from "@/lib/admin-auth";
 
 import { randomUUID } from "node:crypto";
 import { inflateRawSync } from "node:zlib";
@@ -235,10 +236,11 @@ export async function customerPrintingAction(
 }
 
 export async function listAdminPrintingFiles(orderId: unknown) {
-  // Match the existing admin order dashboard's access model.
+  await requireAdmin();
   return listFiles(getSupabaseAdminClient(), printingUuid(orderId));
 }
 
 export async function downloadAdminPrintingFile(orderId: unknown, fileId: unknown) {
+  await requireAdmin();
   return downloadFile(getSupabaseAdminClient(), printingUuid(orderId), printingUuid(fileId));
 }

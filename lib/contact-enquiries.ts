@@ -1,4 +1,5 @@
 import "server-only";
+import { requireAdmin } from "@/lib/admin-auth";
 
 import { randomUUID } from "node:crypto";
 import { isValidIndianMobile, normaliseMobile } from "@/lib/contact";
@@ -179,6 +180,7 @@ function decodeCursor(cursor: string) {
 }
 
 export async function listContactEnquiries(cursor?: string | null): Promise<ContactEnquiryPage> {
+  await requireAdmin();
   const after = cursor ? decodeCursor(cursor) : null;
   let query = getSupabaseAdminClient().from(TABLE).select(COLUMNS)
     .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(PAGE_SIZE + 1);

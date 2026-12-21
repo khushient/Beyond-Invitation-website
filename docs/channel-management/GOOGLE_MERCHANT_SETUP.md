@@ -1,10 +1,10 @@
 # Connect Google Merchant and run the local Product Manager
 
-The Product Manager page opens without administrator login in development and production. Without an authorized server session, it opens a file workspace: use **Open retrieval file**, edit browser-local drafts and import/export spreadsheets. Account data stored on the server and live retrieval remain protected. Read-only Google retrieval is also available through a local CLI. No Google product publishing is implemented. Existing website authentication remains unchanged.
+The Merchant dashboard and its APIs require [administrator access](../ADMIN_ACCESS_SETUP.md) in every environment. Staff can open retrieval files and edit browser-local drafts. Read-only Google retrieval is also available through a local CLI. No Google product publishing is implemented.
 
-## 1. Open the dashboard without login
+## 1. Open the dashboard
 
-Open `/admin/channels/google-merchant` on the running website. No mode setting or login is required to open the page and work with retrieval files. Anonymous requests receive an empty workspace with no server account data; the browser restores its last imported retrieval when no configured snapshot is available. Imported snapshots and drafts are stored separately in this browser/device. Keep the retrieval JSON and draft exports as portable backups.
+Sign in as an administrator and open `/admin/channels/google-merchant`. No integration mode setting is required to work with retrieval files. The browser restores its last imported retrieval when no configured snapshot is available. Imported snapshots and drafts stay in this browser. Use a private staff device and keep portable backups.
 
 To develop locally with synthetic sample products:
 
@@ -12,10 +12,10 @@ In PowerShell from the repository:
 
 ```powershell
 $env:GOOGLE_MERCHANT_MODE = 'mock'
-npm run dev -- --hostname 127.0.0.1
+npm run dev -- --hostname localhost
 ```
 
-Open `http://127.0.0.1:3000/admin/channels/google-merchant`. Synthetic mock data is available only in development, on a loopback host, with explicit mock mode and no Vercel deployment flags. The page itself opens without login in production too. No Supabase account or channel migration is needed for file or mock workspaces. Valid integration modes are `disabled`, `mock` and `live`; `enabled` is not a mode.
+Sign in to `http://localhost:3000/admin/channels/google-merchant` with a development administrator. Mock data requires explicit mock mode and is unavailable in production. File and mock workspaces require Supabase sign-in but no channel migration. Valid integration modes are `disabled`, `mock` and `live`.
 
 ## 2. Owner's manual Google setup
 
@@ -38,7 +38,7 @@ GOOGLE_MERCHANT_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nYOUR_KEY\n-----END PRI
 
 The CLI reads existing `.env.local`/`.env` through Next's environment loader; current terminal values take precedence. These values are never sent to the browser. The adapter signs a service-account JWT and exchanges it for an in-memory token with scope `https://www.googleapis.com/auth/content`; the broad scope does not create product-write methods in this application. [OAuth details](https://developers.google.com/identity/protocols/oauth2/service-account).
 
-No Supabase variables are needed by this CLI. The optional existing Phase 1 database path still uses `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, server-only `SUPABASE_SECRET_KEY` or `SUPABASE_SERVICE_ROLE_KEY`, and the existing trusted admin role/`ADMIN_USER_IDS`. Its data and retrieval operations remain protected; the file workspace works without login in every environment.
+The retrieval CLI needs no Supabase variables. The website uses the normal Supabase environment and [admin configuration](../ADMIN_ACCESS_SETUP.md) for all workspace modes.
 
 ## 4. Retrieve real data after authorization
 

@@ -1,8 +1,9 @@
+import { withAdminApi } from "@/lib/admin-auth";
 import { createHash } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { MAX_IMPORT_BYTES } from "@/lib/admin/item-fields";
-import { parseItemUpload } from "@/lib/admin/item-upload";
+import { ItemUploadError, parseItemUpload } from "@/lib/admin/item-upload";
 import { planItemImport } from "@/lib/admin/item-plan";
 import { planPriceImport } from "@/lib/admin/price-plan";
 import {
@@ -21,8 +22,7 @@ const headers = {
   "X-Robots-Tag": "noindex, nofollow",
 };
 
-export async function POST(request: NextRequest) {
-  // This is a CSRF check, not admin authentication. Authentication is intentionally deferred.
+export const POST = withAdminApi(async (request: NextRequest) => {
   if (request.headers.get("origin") !== new URL(request.url).origin)
     return NextResponse.json(
       { error: "Open the dashboard on this site to import items." },
@@ -70,7 +70,15 @@ export async function POST(request: NextRequest) {
     );
   try {
     const bytes = Buffer.from(await file.arrayBuffer());
-    const parsed = await parseItemUpload(bytes, file.name, mode);
+    let parsed;
+    try {
+      parsed = await parseItemUpload(bytes, file.name, mode);
+    } catch (error) {
+      return NextResponse.json(
+        { error: error instanceof ItemUploadError ? error.message : "Check the file format and columns, then preview again." },
+        { status: 400, headers },
+      );
+    }
     const context = mode === "prices" ? await loadPriceContext(companyId) : (await loadItemContext(companyId)).context;
     const plan =
       mode === "prices"
@@ -87,9 +95,9 @@ export async function POST(request: NextRequest) {
       );
     try {
       verifyPreview(String(form.get("token") ?? ""), plan, fileHash);
-    } catch (error) {
+    } catch {
       return NextResponse.json(
-        { error: (error as Error).message },
+        { error: "The preview expired or changed. Preview this file again." },
         { status: 409, headers },
       );
     }
@@ -103,10 +111,10 @@ export async function POST(request: NextRequest) {
       }
     }
     return NextResponse.json({ result }, { headers });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { error: (error as Error).message },
-      { status: 400, headers },
+      { error: "The import service is temporarily unavailable. Please try again." },
+      { status: 503, headers },
     );
   }
-}
+});

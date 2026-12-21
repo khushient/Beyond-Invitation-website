@@ -70,7 +70,7 @@ Signed-in wishlists are stored in Supabase `public.wishlist_items`, protected by
 
 ### Printing matter uploads
 
-After payment, customers can optionally upload printing matter from the confirmation page or a paid order in My Account. Guest customers can save a private order and upload link. PDF, DOCX, JPG and PNG files are supported, up to 20 MB each and ten files per order, with optional instructions. Printing files can be viewed and downloaded from the selected order in `/admin/orders` without signing in, matching the existing admin order dashboard. Storage uses a private bucket and short-lived download URLs; customer upload access requires account ownership or the receipt link. Uploading is not final print approval.
+After payment, customers can optionally upload printing matter from the confirmation page or a paid order in My Account. Guest customers can save a private order and upload link. PDF, DOCX, JPG and PNG files are supported, up to 20 MB each and ten files per order, with optional instructions. Printing files can be viewed and downloaded from the selected order in `/admin/orders` by signed-in administrators. Storage uses a private bucket and short-lived download URLs; customer upload access requires account ownership or the receipt link. Uploading is not final print approval.
 
 Apply the database and private Storage bucket migration before deploying this feature. See [Printing matter setup](supabase/PRINTING_MATTER_SETUP.md).
 
@@ -418,7 +418,7 @@ Never expose the ERPNext API key or API secret to client-side code.
 
 # Product catalogue (Supabase)
 
-The item dashboard is at `/admin`, with live item details and CSV/XLSX preview-and-import by design number. It supports the supplied 52-column item template, creates missing designs and supported references, updates changed fields, and preserves blank fields. Authentication is deliberately deferred; the route is unlinked and noindex, but anyone with its URL can access it. See [Item dashboard setup and import rules](docs/ADMIN_ITEMS.md).
+The item dashboard is at `/admin`, with live item details and CSV/XLSX preview-and-import by design number. It supports the supplied 52-column item template, creates missing designs and supported references, updates changed fields, and preserves blank fields. Every admin page and API requires server-verified staff access. See [Admin access and owner setup](docs/ADMIN_ACCESS_SETUP.md) before deployment. See [Item dashboard setup and import rules](docs/ADMIN_ITEMS.md).
 
 To add a video to a specific item, open **Edit → Product video**, choose **Add video** (or **Replace video**) and select an MP4/WebM file up to 50 MB, then **Save changes**. You can also paste a YouTube or public video link. The editor previews selected files and shows upload progress; failed uploads can be retried without uploading completed media again. The same controls are available when adding a product. Videos appear after photos on the product page and remain excluded from category PDFs.
 
@@ -590,8 +590,8 @@ POST /api/contact-lead
 ```
 
 Review every submitted field in **Admin → Contact enquiries** at
-`/admin/contact-enquiries`, with search and pagination. No sign-in is required for
-the page or its API, so anyone with either URL can read the submitted details. Apply the migration in
+`/admin/contact-enquiries`, with search and pagination. The page and its API
+require a signed-in administrator. Apply the migration in
 [Contact enquiries setup](supabase/CONTACT_ENQUIRIES_SETUP.md) before using this feature.
 Submissions are saved independently of the optional ERPNext integration; when ERP
 credentials are configured, new enquiries are also forwarded to the CRM. Older
@@ -848,7 +848,7 @@ Important application API routes include:
 | `GET /api/search?q=...`            | Product search                                      |
 | `GET /api/enquiry/catalogue?q=...&limit=5` | Read-only public products for enquiry assistants; [contract and Make setup](docs/ENQUIRY_CATALOGUE_API.md) |
 | `POST /api/contact-lead`           | Save contact enquiry; optional ERPNext forwarding   |
-| `GET /api/admin/contact-enquiries` | Contact submission inbox; no sign-in required        |
+| `GET /api/admin/contact-enquiries` | Contact submission inbox for signed-in staff        |
 | `GET /api/instagram-reels`         | Fetch Instagram reels                               |
 | `GET /api/refresh-instagram-token` | Refresh Instagram access token                      |
 | `GET /api/reseller`                | Retired: HTTP 410                                   |

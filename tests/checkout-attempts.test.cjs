@@ -385,8 +385,11 @@ test("the report page shows staff the payment discrepancy and withholds it from 
     "@/components/admin/OrderShippingDashboard": { OrderShell: ({ children }) => children },
   }).default;
   const render = async () => renderToStaticMarkup(await page({ searchParams: Promise.resolve({}) }));
+  await assert.rejects(render(), error => error.digest.includes("/sign-in?next=%2Fadmin%2Forders%2Freconciliation"));
+  assert.equal(h.queries.length, 0);
+  h.user = { id: randomUUID(), app_metadata: {} };
   const denied = await render();
-  assert.match(denied, /Sign in/);
+  assert.match(denied, /Access Denied/);
   assert.doesNotMatch(denied, /pay_test|order_test/);
   h.user = staff;
   const html = await render();

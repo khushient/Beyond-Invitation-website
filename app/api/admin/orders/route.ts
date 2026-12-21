@@ -1,3 +1,4 @@
+import { withAdminApi } from "@/lib/admin-auth";
 import { NextResponse, type NextRequest } from "next/server";
 import { listFulfillmentOrders } from "@/lib/order-fulfillment";
 import { AdminOrderRequestError, adminOrdersError, adminOrdersHeaders } from "@/lib/admin/order-request";
@@ -5,7 +6,7 @@ import { AdminOrderRequestError, adminOrdersError, adminOrdersHeaders } from "@/
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export async function GET(request: NextRequest) {
+export const GET = withAdminApi(async (request: NextRequest) => {
   try {
     const limitValue = request.nextUrl.searchParams.get("limit");
     const limit = limitValue === null ? 50 : Number(limitValue);
@@ -19,4 +20,4 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     return adminOrdersError(error);
   }
-}
+});

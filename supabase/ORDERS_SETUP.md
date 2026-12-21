@@ -74,7 +74,7 @@ PostgreSQL enforces uniqueness on `checkout_attempt_hash`. The server checks `ch
 
 ## Staff reconciliation
 
-Open **Orders → Payment reconciliation** at `/admin/orders/reconciliation`. Both the page and `GET /api/admin/orders/reconciliation` require the existing shipping staff permission, either an administrator role in trusted Supabase app metadata or a user UUID in `ADMIN_USER_IDS`. The report is read-only. It cannot capture, refund, link or mark an order paid.
+Open **Orders → Payment reconciliation** at `/admin/orders/reconciliation`. Both the page and `GET /api/admin/orders/reconciliation` require [administrator access](../docs/ADMIN_ACCESS_SETUP.md). The report is read-only. It cannot capture, refund, link or mark an order paid.
 
 Use `filter=pending` (default), `expired`, `unlinked` or `paid`. Each page checks up to ten orders. Pass the URL-encoded `nextCursor` as `cursor` for older orders. A full website order UUID or linked Razorpay order ID in `reference` searches across statuses. The report omits customer details, keys and private links.
 

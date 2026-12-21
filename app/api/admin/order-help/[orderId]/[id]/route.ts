@@ -1,3 +1,4 @@
+import { withAdminApi } from "@/lib/admin-auth";
 import { NextResponse } from "next/server";
 import { updateOrderHelpRequest } from "@/lib/order-help";
 import { checkHelpOrigin, orderHelpErrorResponse, orderHelpHeaders, readHelpBody } from "@/lib/order-help-request";
@@ -5,7 +6,7 @@ import { checkHelpOrigin, orderHelpErrorResponse, orderHelpHeaders, readHelpBody
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function PATCH(request: Request, context: { params: Promise<{ orderId: string; id: string }> }) {
+export const PATCH = withAdminApi(async (request: Request, context: { params: Promise<{ orderId: string; id: string }> }) => {
   try {
     checkHelpOrigin(request);
     const { orderId, id } = await context.params;
@@ -14,4 +15,4 @@ export async function PATCH(request: Request, context: { params: Promise<{ order
   } catch (error) {
     return orderHelpErrorResponse(error);
   }
-}
+});

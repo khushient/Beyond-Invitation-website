@@ -1,5 +1,7 @@
 "use client";
 
+import AdminUsersLink from "./AdminUsersLink";
+
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -64,6 +66,7 @@ function MerchantShell({ children }: { children: ReactNode }) {
       <Link href="/admin/order-help" className={workspace.navButton}><MessageSquare size={18} />Order help</Link>
       <Link href="/admin/contact-enquiries" className={workspace.navButton}><Mail size={18} />Contact enquiries</Link>
       <Link href="/admin/shopping-activity" className={workspace.navButton}><ShoppingCart size={18} aria-hidden="true" />Shopping activity</Link>
+      <AdminUsersLink />
       <div className={workspace.sidebarLabel}>CHANNEL MANAGEMENT</div>
       <Link href="/admin/channels/google-merchant" className={workspace.navActive} aria-current="page"><Network size={18} />Google Merchant Center</Link>
       <div className={workspace.adminLabel}>ADMIN WORKSPACE <span>/admin</span></div>

@@ -1,3 +1,4 @@
+import { withAdminApi } from "@/lib/admin-auth";
 import { NextResponse, type NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
 import { BLOG_IMAGE_BYTES, BlogError } from "@/lib/blog";
@@ -11,7 +12,7 @@ const headers = {
   "Cache-Control": "private, no-store",
   "X-Robots-Tag": "noindex, nofollow",
 };
-export async function POST(request: NextRequest) {
+export const POST = withAdminApi(async (request: NextRequest) => {
   try {
     checkBlogOrigin(request);
     const contentType = request.headers.get("content-type") || "";
@@ -66,4 +67,4 @@ export async function POST(request: NextRequest) {
       { status: error instanceof BlogError ? error.status : 503, headers },
     );
   }
-}
+});
