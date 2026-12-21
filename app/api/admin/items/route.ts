@@ -1,3 +1,4 @@
+import { withAdminApi } from "@/lib/admin-auth";
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import {
@@ -27,7 +28,7 @@ const headers = {
   "Cache-Control": "private, no-store",
   "X-Robots-Tag": "noindex, nofollow",
 };
-export async function GET(request: NextRequest) {
+export const GET = withAdminApi(async (request: NextRequest) => {
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(12000)]);
   try {
     const companyId =
@@ -90,15 +91,14 @@ export async function GET(request: NextRequest) {
       {
         error: signal.aborted
           ? "The catalogue took too long to respond. Please retry."
-          : (error as Error).message,
+          : error instanceof CategoryPdfError ? error.message : "The catalogue is temporarily unavailable.",
       },
       { status: signal.aborted ? 504 : error instanceof CategoryPdfError ? error.status : 503, headers },
     );
   }
-}
+});
 
-export async function POST(request: NextRequest) {
-  // Same CSRF boundary as imports; admin authentication is intentionally deferred.
+export const POST = withAdminApi(async (request: NextRequest) => {
   if (request.headers.get("origin") !== new URL(request.url).origin)
     return NextResponse.json(
       { error: "Open the dashboard on this site to add products." },
@@ -143,7 +143,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     return NextResponse.json(
       {
-        error: (error as Error).message,
+        error: error instanceof ItemCreateError ? error.message : "The item service is temporarily unavailable.",
         issues: error instanceof ItemCreateError ? error.issues : [],
       },
       {
@@ -152,9 +152,9 @@ export async function POST(request: NextRequest) {
       },
     );
   }
-}
+});
 
-export async function PATCH(request: NextRequest) {
+export const PATCH = withAdminApi(async (request: NextRequest) => {
   if (request.headers.get("origin") !== new URL(request.url).origin)
     return NextResponse.json(
       { error: "Open the dashboard on this site to edit items." },
@@ -207,7 +207,7 @@ export async function PATCH(request: NextRequest) {
   } catch (error) {
     return NextResponse.json(
       {
-        error: (error as Error).message,
+        error: error instanceof ItemCreateError ? error.message : "The item service is temporarily unavailable.",
         issues: error instanceof ItemCreateError ? error.issues : [],
       },
       {
@@ -216,4 +216,4 @@ export async function PATCH(request: NextRequest) {
       },
     );
   }
-}
+});

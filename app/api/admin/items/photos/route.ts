@@ -1,3 +1,4 @@
+import { withAdminApi } from "@/lib/admin-auth";
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { MAX_PRODUCT_PHOTO_BYTES } from "@/lib/admin/item-fields";
@@ -12,7 +13,7 @@ const headers = {
 };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function POST(request: NextRequest) {
+export const POST = withAdminApi(async (request: NextRequest) => {
   if (request.headers.get("origin") !== new URL(request.url).origin)
     return NextResponse.json(
       { error: "Open the dashboard on this site to add photos." },
@@ -78,11 +79,11 @@ export async function POST(request: NextRequest) {
     }
   } catch (error) {
     return NextResponse.json(
-      { error: (error as Error).message },
+      { error: error instanceof ItemCreateError ? error.message : "The item service is temporarily unavailable." },
       {
         status: error instanceof ItemCreateError ? error.status : 503,
         headers,
       },
     );
   }
-}
+});

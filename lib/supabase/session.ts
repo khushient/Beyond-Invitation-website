@@ -31,7 +31,11 @@ export async function refreshAuthSession(request: NextRequest) {
     },
   });
 
-  // Validate with the Auth server, never trust the user object from a cookie.
-  await supabase.auth.getUser();
+  if (/^\/admin(?:\/|$)/.test(request.nextUrl.pathname)) {
+    // Refresh expiring cookies only. Every admin page separately verifies with Auth.getUser().
+    await supabase.auth.getSession();
+  } else {
+    await supabase.auth.getUser();
+  }
   return response;
 }

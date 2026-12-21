@@ -1,4 +1,5 @@
 import "server-only";
+import { requireAdmin } from "@/lib/admin-auth";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { ItemCreateError } from "./item-create";
@@ -82,9 +83,11 @@ async function readVideoItem(input: VideoRequest, db: SupabaseClient) {
 
 export async function saveItemVideo(
   input: VideoRequest,
-  db = getSupabaseAdminClient(),
+  db?: ReturnType<typeof getSupabaseAdminClient>,
   readPrefix = videoPrefix,
 ) {
+  await requireAdmin();
+  db ??= getSupabaseAdminClient();
   const item = await readVideoItem(input, db);
   const bucket = db.storage.from("item_images");
   const extension = input.contentType === "video/mp4" ? "mp4" : "webm";

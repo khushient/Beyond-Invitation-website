@@ -1,4 +1,5 @@
 import "server-only";
+import { requireAdmin } from "@/lib/admin-auth";
 
 import { randomUUID } from "node:crypto";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -206,6 +207,7 @@ async function readOrder(id: string): Promise<OrderRow> {
 }
 
 export async function listFulfillmentOrders(options: { limit?: number; before?: string } = {}): Promise<FulfillmentOrder[]> {
+  await requireAdmin();
   const limit = options.limit ?? 50;
   if (!Number.isInteger(limit) || limit < 1 || limit > 100 || (options.before && !Number.isFinite(Date.parse(options.before))))
     throw new FulfillmentError("INVALID_PAGE", "Invalid orders page.", 400);
@@ -306,6 +308,7 @@ function providerOrderMatches(row: OrderRow, existing: Awaited<ReturnType<typeof
  * No AWB assignment or pickup scheduling is performed by this operation.
  */
 export async function createOrderShipment(id: string, packageInput: unknown): Promise<FulfillmentOrder> {
+  await requireAdmin();
   const row = await readOrder(id);
   const blocked = eligibilityError(row);
   if (blocked) throw blocked;
@@ -377,6 +380,7 @@ export async function createOrderShipment(id: string, packageInput: unknown): Pr
 }
 
 export async function reconcileOrderShipment(id: string, shiprocketOrderId: unknown): Promise<FulfillmentOrder> {
+  await requireAdmin();
   const providerId = positiveId(shiprocketOrderId);
   if (!providerId) throw new FulfillmentError("INVALID_SHIPROCKET_ID", "Enter the numeric Shiprocket order ID.", 400);
   const row = await readOrder(id);
@@ -454,6 +458,7 @@ async function readLinkedQuickOrder(row: OrderRow, providerId: number, shipmentI
 }
 
 export async function quoteQuickPickup(id: string): Promise<{ order: FulfillmentOrder; quote: QuickFulfillmentQuote; couriers: { id: number; name: string }[] }> {
+  await requireAdmin();
   const row = await readOrder(id);
   const { parcel } = quickOrderContext(row);
   const [quote, couriers] = await Promise.all([quickRate(row, parcel), quickCouriers()]);
@@ -464,6 +469,7 @@ export async function quoteQuickPickup(id: string): Promise<{ order: Fulfillment
  * An accepted asynchronous response is pending, never evidence of a confirmed booking.
  */
 export async function bookQuickPickup(id: string, courierInput: unknown, expectedRateInput: unknown): Promise<FulfillmentOrder> {
+  await requireAdmin();
   const row = await readOrder(id);
   const { saved, providerId, shipmentId, parcel } = quickOrderContext(row);
   if (!["not_booked", "failed"].includes(quickBookingState(row)))
@@ -514,6 +520,7 @@ export async function bookQuickPickup(id: string, courierInput: unknown, expecte
 
 /** Read-only at the provider. Never dispatches or retries a rider assignment. */
 export async function refreshQuickBooking(id: string): Promise<FulfillmentOrder> {
+  await requireAdmin();
   const row = await readOrder(id);
   const { saved, providerId, shipmentId } = quickOrderContext(row);
   const booking = object(saved.quickBooking);

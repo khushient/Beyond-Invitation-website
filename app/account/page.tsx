@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { isAdmin, roleForUser } from "@/lib/admin-auth";
 import { redirect } from "next/navigation";
 import { getSupabaseAuthServerClient } from "@/lib/supabase/auth-server";
 import { displayName, initials, hasEmailIdentity, fetchRecentWebsiteOrders, fetchSavedProducts, fetchAccountCounts } from "@/lib/account";
@@ -46,7 +47,7 @@ export default async function AccountPage() {
   }).format(new Date(user.created_at));
   return (
     <AccountMotion key={user.id}>
-      <AccountShell header={<AccountHeader firstName={displayName(user).split(/\s+/)[0]} monogram={initials(user)}
+      <AccountShell canAdmin={isAdmin(roleForUser(user))} header={<AccountHeader firstName={displayName(user).split(/\s+/)[0]} monogram={initials(user)}
         email={profile.email} memberSince={memberSince}
         avatarUrl={typeof user.user_metadata.avatar_url === "string" ? user.user_metadata.avatar_url : ""} />}>
         <AccountStats {...counts} />

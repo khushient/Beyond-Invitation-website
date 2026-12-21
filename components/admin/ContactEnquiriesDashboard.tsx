@@ -1,5 +1,7 @@
 "use client";
 
+import AdminUsersLink from "./AdminUsersLink";
+
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -54,6 +56,7 @@ function EnquiriesShell({ children }: { children: ReactNode }) {
       <Link href="/admin/order-help" className={workspace.navButton}><MessageSquare size={18} aria-hidden="true" />Order help</Link>
       <Link href="/admin/contact-enquiries" className={workspace.navActive} aria-current="page"><Mail size={18} aria-hidden="true" />Contact enquiries</Link>
       <Link href="/admin/shopping-activity" className={workspace.navButton}><ShoppingCart size={18} aria-hidden="true" />Shopping activity</Link>
+      <AdminUsersLink />
       <div className={workspace.sidebarLabel}>CHANNEL MANAGEMENT</div>
       <Link href="/admin/channels/google-merchant" className={workspace.navButton}><Network size={18} aria-hidden="true" />Google Merchant Center</Link>
       <div className={workspace.sidebarNote}><Inbox size={19} aria-hidden="true" /><p>Every enquiry,<br />with the details that matter.</p></div>

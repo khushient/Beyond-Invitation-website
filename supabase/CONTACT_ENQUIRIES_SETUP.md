@@ -4,7 +4,7 @@ Apply `migrations/20261121_website_contact_enquiries.sql` once in the Supabase S
 
 The contact form saves its complete submission in `website_contact_enquiries`: name, mobile, email, website source, requirement, card type, quantity, event date, budget per piece, total budget, message (including any selected design details), and submission timestamp. A request UUID makes retries return the original receipt. Blank optional fields remain blank or null, and an entered zero budget remains zero.
 
-Open **Contact enquiries** in the admin sidebar at `/admin/contact-enquiries` without signing in. The inbox lists newest submissions first and loads older entries in pages. `GET /api/admin/contact-enquiries` does not require a session or staff role, matching the item dashboard's deferred authentication. Anyone with the page or API URL can read the complete submitted details. Direct Supabase access remains restricted to the server key; no public RLS policies are created.
+Open **Contact enquiries** in the admin sidebar at `/admin/contact-enquiries`. The inbox and its API require [administrator access](../docs/ADMIN_ACCESS_SETUP.md). The inbox lists newest submissions first and loads older entries in pages. Direct Supabase access remains restricted to the server.
 
 ERPNext is optional. When `ERPNEXT_URL`, `ERPNEXT_API_KEY`, and `ERPNEXT_API_SECRET` are configured, newly saved submissions are forwarded once using the existing `ERPNEXT_LEAD_*` field mappings. ERP errors or timeouts never discard the saved enquiry or return a false failure to the customer. Forwarding is best effort, with a five-second timeout and no automatic retry; the admin inbox remains the durable record.
 
@@ -21,7 +21,7 @@ These are callback requests: the team will contact the customer within 24 hours.
 ## Verification
 
 1. Submit a contact enquiry with optional details and verify the success state.
-2. Open `/admin/contact-enquiries` while signed out; verify every submitted field and the timestamp without a sign-in prompt.
+2. Open `/admin/contact-enquiries` while signed out. Sign in as an administrator and verify the submitted fields and timestamp.
 3. Retry the same request UUID and body; verify only one row exists.
-4. Verify that `GET /api/admin/contact-enquiries` returns submissions without session cookies and retains its no-store headers.
+4. Verify that `GET /api/admin/contact-enquiries` returns 401 without cookies, 403 for customers and a private, uncached inbox for staff.
 5. Submit a design consultation for a non-wedding product and verify its category, design number, local product page and callback notes in the admin inbox. Invalid product details and notes exceeding 1,000 characters must not be saved.

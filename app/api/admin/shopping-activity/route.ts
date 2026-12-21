@@ -1,3 +1,4 @@
+import { withAdminApi } from "@/lib/admin-auth";
 import { NextResponse } from "next/server";
 import {
   ShoppingActivityError,
@@ -8,7 +9,7 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(request: Request) {
+export const GET = withAdminApi(async (request: Request) => {
   try {
     return NextResponse.json(
       await listShoppingActivity(
@@ -30,4 +31,4 @@ export async function GET(request: Request) {
       },
     );
   }
-}
+});

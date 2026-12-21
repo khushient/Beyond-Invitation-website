@@ -1,10 +1,11 @@
+import { withAdminApi } from "@/lib/admin-auth";
 import { NextResponse } from "next/server";
 import { paymentReconciliation } from "@/lib/admin/payment-reconciliation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(request: Request) {
+export const GET = withAdminApi(async (request: Request) => {
   const params = new URL(request.url).searchParams;
   const result = await paymentReconciliation({
     filter: params.get("filter") ?? undefined,
@@ -18,4 +19,4 @@ export async function GET(request: Request) {
       headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" },
     },
   );
-}
+});

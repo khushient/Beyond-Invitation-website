@@ -1,3 +1,4 @@
+import { adminPage, type AdminSearch } from "@/lib/admin/page-access";
 import Link from "next/link";
 import { OrderShell } from "@/components/admin/OrderShippingDashboard";
 import shared from "@/components/admin/OrderShipping.module.css";
@@ -25,7 +26,11 @@ const labels = {
   missing: "No order found by receipt",
 };
 
-export default async function ReconciliationPage({ searchParams }: {
+export default function ReconciliationPage({ searchParams }: { searchParams: AdminSearch }) {
+  return adminPage(path, searchParams, () => renderReport({ searchParams }));
+}
+
+async function renderReport({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;

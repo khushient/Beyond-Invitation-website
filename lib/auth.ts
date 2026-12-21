@@ -1,6 +1,6 @@
 /** Keep post-login navigation on this website, including encoded inputs. */
 export function safeAuthRedirect(value?: string | null): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//"))
+  if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//"))
     return "/account";
   try {
     const decoded = decodeURIComponent(value);
@@ -9,6 +9,7 @@ export function safeAuthRedirect(value?: string | null): string {
     const url = new URL(value, "https://storefront.invalid");
     if (
       url.origin !== "https://storefront.invalid" ||
+      url.pathname.startsWith("//") ||
       /^\/(?:auth|sign-in|sign-up)(?:\/|$)/.test(url.pathname)
     )
       return "/account";

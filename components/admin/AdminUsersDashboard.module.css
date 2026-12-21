@@ -1,0 +1,249 @@
+.stats.stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.stats svg {
+  float: right;
+  color: var(--primary);
+}
+.stats small,
+.panel small {
+  display: block;
+  color: var(--muted);
+}
+.panel,
+.notice {
+  margin-bottom: 22px;
+  padding: 22px 24px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.panel h2,
+.dialog h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.panel > h2,
+.heading {
+  margin-bottom: 16px;
+}
+.notice {
+  padding: 14px 20px;
+  background: #edf4ed;
+  color: #245539;
+}
+.notice[role="alert"] {
+  background: var(--error-soft);
+  color: var(--error);
+}
+.heading,
+.search,
+.actions,
+.pager,
+.event > div {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.heading,
+.event > div {
+  justify-content: space-between;
+}
+.search {
+  align-items: end;
+}
+.search label {
+  display: grid;
+  gap: 6px;
+  flex: 1;
+  max-width: 480px;
+  min-width: min(100%, 240px);
+  color: var(--muted);
+}
+.panel input {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 10px;
+  min-width: 0;
+}
+.heading input {
+  max-width: 285px;
+}
+.preview {
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+}
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 30px;
+  padding-block: 18px;
+}
+.details dt,
+.table th,
+.event span,
+.pager span {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.details dd {
+  margin-top: 4px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.details + .details {
+  padding-top: 0;
+}
+.badge {
+  display: inline-block;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border-radius: 99px;
+  padding: 4px 10px;
+  background: var(--container);
+}
+.badge[data-role="super_admin"] {
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+.table {
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+}
+.table th,
+.table td {
+  padding: 13px 9px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.table th {
+  background: var(--paper);
+}
+.table td {
+  font-size: 0.9375rem;
+}
+.table td:nth-child(2),
+.table td:nth-child(3) {
+  max-width: 220px;
+}
+.table td:last-child {
+  min-width: 150px;
+}
+.links {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+.links button {
+  color: var(--primary);
+  font-size: 0.875rem;
+  text-align: left;
+  font-weight: 600;
+}
+.links button:hover,
+.event summary:hover {
+  text-decoration: underline;
+}
+.pager {
+  margin-top: 16px;
+}
+.pager span {
+  margin-right: auto;
+}
+.event {
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+}
+.event:last-child {
+  padding-bottom: 0;
+}
+.event details {
+  font-size: 0.875rem;
+  margin-top: 5px;
+}
+.event summary {
+  cursor: pointer;
+  color: var(--primary);
+  width: fit-content;
+}
+.dialog.dialog {
+  margin: auto;
+  padding: 24px;
+  max-width: 540px;
+  overflow-wrap: anywhere;
+}
+.actions {
+  margin-top: 24px;
+  justify-content: flex-end;
+}
+@media (max-width: 1210px) {
+  .table,
+  .table tbody,
+  .table tr {
+    display: block;
+  }
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .table tr {
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+  }
+  .table td {
+    display: grid;
+    grid-template-columns: 32% minmax(0, 1fr);
+    gap: 10px;
+    padding: 5px 0;
+    border: 0;
+  }
+  .table td:nth-child(2),
+  .table td:nth-child(3) {
+    max-width: none;
+  }
+  .table td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+  .links button {
+    padding: 4px 0;
+  }
+}
+@media (max-width: 600px) {
+  .panel,
+  .dialog.dialog {
+    padding: 16px;
+  }
+  .stats svg {
+    display: none;
+  }
+  .heading input {
+    max-width: none;
+  }
+  .search button,
+  .actions button,
+  .pager span {
+    width: 100%;
+  }
+  .event > div {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+  .details {
+    display: grid;
+    gap: 12px;
+  }
+}

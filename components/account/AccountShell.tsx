@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { User, Package, Heart, ShieldCheck, ShoppingBag } from "lucide-react";
+import Link from "next/link";
+import { LayoutGrid, User, Package, Heart, ShieldCheck, ShoppingBag } from "lucide-react";
 import { focusClass } from "./AccountUI";
 
 const sections = [
@@ -12,7 +13,7 @@ const sections = [
   { id: "security", label: "Security", icon: ShieldCheck },
 ];
 
-export default function AccountShell({ header, children }: { header: ReactNode; children: ReactNode }) {
+export default function AccountShell({ header, children, canAdmin }: { canAdmin: boolean; header: ReactNode; children: ReactNode }) {
   const [active, setActive] = useState("overview");
   useEffect(() => {
     const elements = sections.map(({ id }) => document.getElementById(id)).filter((node): node is HTMLElement => !!node);
@@ -33,6 +34,10 @@ export default function AccountShell({ header, children }: { header: ReactNode; 
       <div className="mt-7 grid min-w-0 gap-7 lg:mt-10 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-8">
         <aside className="min-w-0">
           <nav aria-label="Account sections" data-motion="rail" className="flex gap-2 overflow-x-auto px-1 py-2 lg:sticky lg:top-28 lg:flex-col lg:gap-1 lg:overflow-visible lg:border-l lg:border-gold/25 lg:p-0">
+            {canAdmin && <Link href="/admin" prefetch={false}
+              className={`flex shrink-0 items-center gap-3 whitespace-nowrap rounded-full border border-gold/50 bg-gold/10 px-3 py-1.5 text-base font-semibold text-carbon hover:bg-gold/20 lg:rounded-l-none lg:rounded-r-xl lg:border-0 lg:px-5 lg:py-3.5 ${focusClass}`}>
+              <LayoutGrid aria-hidden="true" className="hidden h-4 w-4 lg:block" />Admin Dashboard
+            </Link>}
             {sections.map(({ id, label, icon: Icon }) => (
               <a key={id} href={`#${id}`} aria-current={active === id ? "true" : undefined} onClick={() => setActive(id)}
                 className={`relative flex shrink-0 items-center gap-3 whitespace-nowrap rounded-full border px-3 py-1.5 text-base font-semibold transition-colors lg:rounded-r-xl lg:rounded-l-none lg:border-0 lg:px-5 lg:py-3.5 ${focusClass} ${active === id ? "border-gold/50 bg-white/80 text-carbon lg:bg-gold/10" : "border-carbon/15 text-ink-mid hover:bg-white/60 hover:text-carbon"}`}>

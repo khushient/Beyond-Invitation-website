@@ -1,4 +1,5 @@
 import "server-only";
+import { requireAdmin } from "@/lib/admin-auth";
 import { createHash, randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { MAX_PRODUCT_PHOTO_BYTES } from "./item-fields";
@@ -44,9 +45,11 @@ export async function storeItemPhoto(
   bytes: Buffer,
   companyId: string,
   itemId: string,
-  db = getSupabaseAdminClient(),
+  db?: ReturnType<typeof getSupabaseAdminClient>,
   uploadId?: string,
 ) {
+  await requireAdmin();
+  db ??= getSupabaseAdminClient();
   const bucket = db.storage.from("item_images");
   const path = `dashboard/${companyId}/${itemId}/${uploadId ?? randomUUID()}.webp`;
   const { error } = await bucket.upload(path, bytes, {
@@ -65,8 +68,10 @@ export async function appendItemPhoto(
   companyId: string,
   itemId: string,
   uploadId: string,
-  db = getSupabaseAdminClient(),
+  db?: ReturnType<typeof getSupabaseAdminClient>,
 ) {
+  await requireAdmin();
+  db ??= getSupabaseAdminClient();
   const { data: company, error: companyError } = await db
     .from("companies")
     .select("id")
@@ -200,8 +205,10 @@ export async function replaceItemPhoto(
   itemId: string,
   uploadId: string,
   previousUrl: string,
-  db = getSupabaseAdminClient(),
+  db?: ReturnType<typeof getSupabaseAdminClient>,
 ) {
+  await requireAdmin();
+  db ??= getSupabaseAdminClient();
   const bucket = db.storage.from("item_images");
   let filename = previousUrl.split(/[?#]/)[0].split("/").pop() ?? "";
   try { filename = decodeURIComponent(filename); } catch { /* Preserve malformed legacy URLs as-is. */ }
@@ -454,8 +461,10 @@ export async function replaceItemPhoto(
 
 export async function discardItemPhoto(
   path: string,
-  db = getSupabaseAdminClient(),
+  db?: ReturnType<typeof getSupabaseAdminClient>,
 ) {
+  await requireAdmin();
+  db ??= getSupabaseAdminClient();
   // Used only when a conditional update definitively did not write this new photo.
   try {
     await db.storage.from("item_images").remove([path]);
