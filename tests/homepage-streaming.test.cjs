@@ -8,6 +8,15 @@ const {
 } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
 const { load } = require("./channels/helper.cjs");
+const { PHASE_PRODUCTION_SERVER } = require("next/constants");
+const { imageConfigDefault } = require("next/dist/shared/lib/image-config");
+const {
+  ImageConfigContext,
+} = require("next/dist/shared/lib/image-config-context.shared-runtime");
+const imageConfig = {
+  ...imageConfigDefault,
+  ...require("../next.config.js")(PHASE_PRODUCTION_SERVER).images,
+};
 
 const emptyPage = { products: [], nextOffset: null, total: 0 };
 const { default: HomeProducts, HomeProductsSkeleton } = load(
@@ -59,7 +68,11 @@ test("raw streamed homepage HTML contains collection and invitation step copy on
     });
     function DelayedProducts() {
       if (!products) throw pending;
-      return products;
+      return React.createElement(
+        ImageConfigContext.Provider,
+        { value: imageConfig },
+        products,
+      );
     }
     const stream = renderToPipeableStream(
       React.createElement(
@@ -117,6 +130,19 @@ test("raw streamed homepage HTML contains collection and invitation step copy on
       copy.filter((value) => value === "Premium Invitations").length,
       2,
     );
+    const covers = document.querySelectorAll(
+      'section[aria-labelledby="grand-celebrations-heading"] img',
+    );
+    assert.equal(
+      covers.length,
+      2,
+      "both covers render even with an empty catalogue",
+    );
+    for (const cover of covers) {
+      assert.equal(new URL(cover.src).hostname, "res.cloudinary.com");
+      assert.ok(cover.alt.trim());
+      assert.ok(cover.srcset);
+    }
   } finally {
     dom.window.close();
   }
