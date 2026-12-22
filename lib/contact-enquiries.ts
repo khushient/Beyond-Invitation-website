@@ -5,6 +5,8 @@ import { randomUUID } from "node:crypto";
 import { isValidIndianMobile, normaliseMobile } from "@/lib/contact";
 import { buildConsultationMessage, DESIGN_CONSULTATION_REQUIREMENT, validateConsultationDetails } from "@/lib/design-consultation";
 import type { ContactEnquiry, ContactEnquiryPage } from "@/lib/contact-enquiry-types";
+import { isLead, leadFilters, requirements, type Lead } from "@/lib/enquiry-leads";
+import { readContactEnquirySummary } from "@/lib/contact-enquiry-summary";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const TABLE = "website_contact_enquiries";
@@ -179,19 +181,44 @@ function decodeCursor(cursor: string) {
   } catch { throw new ContactEnquiryError("This page reference is invalid. Refresh the contact enquiries."); }
 }
 
-export async function listContactEnquiries(cursor?: string | null): Promise<ContactEnquiryPage> {
+export async function getContactEnquirySummary() {
   await requireAdmin();
+  const { data, error } = await getSupabaseAdminClient().rpc(
+    "website_contact_enquiry_summary",
+  );
+  if (error) throw new Error("Contact enquiry summary could not be loaded.");
+  return readContactEnquirySummary(data);
+}
+
+export async function listContactEnquiries(params = new URLSearchParams()): Promise<ContactEnquiryPage> {
+  await requireAdmin();
+  const cursor = params.get("cursor");
   const after = cursor ? decodeCursor(cursor) : null;
-  let query = getSupabaseAdminClient().from(TABLE).select(COLUMNS)
-    .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(PAGE_SIZE + 1);
-  if (after) query = query.or(`created_at.lt.${after.createdAt},and(created_at.eq.${after.createdAt},id.lt.${after.id})`);
-  const { data, error } = await query;
-  if (error) throw new Error("Contact enquiries could not be loaded.");
-  const rows = (data ?? []) as EnquiryRow[];
+  const search = text(params.get("q"), "search term", 200);
+  const requirement = params.get("requirement") ?? "all";
+  const status = params.get("status") ?? "all";
+  if ((requirement !== "all" && !requirements.includes(requirement)) || !Object.hasOwn(leadFilters, status)) {
+    throw new ContactEnquiryError("Select a valid enquiry type and lead status.");
+  }
+  const { data, error } = await getSupabaseAdminClient().rpc("website_enquiry_inbox", {
+    p_search: search || null,
+    p_requirement: requirement === "all" ? null : requirement,
+    p_status: status === "all" ? null : status,
+    p_before: after?.createdAt ?? null,
+    p_before_id: after?.id ?? null,
+  });
+  if (error || !Array.isArray(data?.rows) || !Number.isSafeInteger(data.total) || data.total < 0) {
+    throw new Error("Contact enquiries could not be loaded.");
+  }
+  const rows = data.rows as (EnquiryRow & { lead: Lead })[];
   const page = rows.slice(0, PAGE_SIZE);
   const last = page[page.length - 1];
   return {
-    enquiries: page.map(present),
+    total: data.total,
+    enquiries: page.map(row => {
+      if (!isLead(row.lead)) throw new Error("Invalid lead information.");
+      return { ...present(row), lead: row.lead };
+    }),
     nextCursor: rows.length > PAGE_SIZE && last ? Buffer.from(JSON.stringify({ createdAt: last.created_at, id: last.id })).toString("base64url") : null,
   };
 }

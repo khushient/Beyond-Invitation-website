@@ -1,6 +1,6 @@
 # Connect Google Merchant and run the local Product Manager
 
-The Merchant dashboard and its APIs require [administrator access](../ADMIN_ACCESS_SETUP.md) in every environment. Staff can open retrieval files and edit browser-local drafts. Read-only Google retrieval is also available through a local CLI. No Google product publishing is implemented.
+The Merchant dashboard and its APIs require [administrator access](../ADMIN_ACCESS_SETUP.md) except during [local development](../ADMIN_ACCESS_TECHNICAL.md#local-development). Staff can open retrieval files and edit browser-local drafts. Read-only Google retrieval is also available through a local CLI. No Google product publishing is implemented.
 
 ## 1. Open the dashboard
 
@@ -12,10 +12,10 @@ In PowerShell from the repository:
 
 ```powershell
 $env:GOOGLE_MERCHANT_MODE = 'mock'
-npm run dev -- --hostname localhost
+npm run dev
 ```
 
-Sign in to `http://localhost:3000/admin/channels/google-merchant` with a development administrator. Mock data requires explicit mock mode and is unavailable in production. File and mock workspaces require Supabase sign-in but no channel migration. Valid integration modes are `disabled`, `mock` and `live`.
+Open `http://localhost:3000/admin/channels/google-merchant` without signing in. Mock data requires explicit mock mode and is unavailable in production. File and mock workspaces need no channel migration. Valid integration modes are `disabled`, `mock` and `live`.
 
 ## 2. Owner's manual Google setup
 

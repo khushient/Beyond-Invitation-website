@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isLocalAdminRequest } from "@/lib/admin/local-access";
 import { refreshAuthSession } from "@/lib/supabase/session";
 
 const RESELLER_URL_PARAM = "via";
@@ -42,10 +43,13 @@ function isPublicDocument(pathname: string) {
 
 /** Refresh auth when required for SSR and preserve referral links everywhere. */
 export async function middleware(req: NextRequest) {
-  const authResponse = isPublicDocument(req.nextUrl.pathname)
+  const isAdminPage = /^\/admin(?:\/|$)/.test(req.nextUrl.pathname);
+  const skipRefresh = isPublicDocument(req.nextUrl.pathname) ||
+    (isAdminPage && isLocalAdminRequest(req.headers));
+  const authResponse = skipRefresh
     ? NextResponse.next({ request: req })
     : await refreshAuthSession(req);
-  if (/^\/admin(?:\/|$)/.test(req.nextUrl.pathname)) {
+  if (isAdminPage) {
     authResponse.headers.set("Cache-Control", "private, no-store");
   }
   const ref = req.nextUrl.searchParams.get(RESELLER_URL_PARAM);

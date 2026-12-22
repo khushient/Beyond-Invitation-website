@@ -17,6 +17,13 @@ function harness({ insertError } = {}) {
   const rows = new Map();
   let inserts = 0;
   const db = {
+    async rpc(name) {
+      assert.equal(name, "website_enquiry_inbox");
+      const entries = [...rows.values()].map(row => ({
+        ...row, lead: { status: "new", version: 0, updatedAt: row.created_at, updatedBy: null, details: {} },
+      }));
+      return { data: { rows: entries, total: entries.length } };
+    },
     from(table) {
       assert.equal(table, "website_contact_enquiries");
       return {
@@ -171,8 +178,12 @@ test("the admin list retains both older contact enquiries and new consultation d
   const current = await h.service.saveContactEnquiry(submission());
   const page = await h.service.listContactEnquiries();
   assert.equal(page.enquiries.length, 2);
-  assert.deepEqual(page.enquiries.find((entry) => entry.id === old.enquiry.id), old.enquiry);
-  assert.deepEqual(page.enquiries.find((entry) => entry.id === current.enquiry.id), current.enquiry);
+  assert.equal(page.total, 2);
+  for (const { enquiry } of [old, current]) {
+    const { lead, ...original } = page.enquiries.find(entry => entry.id === enquiry.id);
+    assert.deepEqual(original, enquiry);
+    assert.equal(lead.status, "new");
+  }
   assert.equal(page.nextCursor, null);
 });
 

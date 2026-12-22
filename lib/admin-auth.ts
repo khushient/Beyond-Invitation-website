@@ -1,8 +1,10 @@
 import "server-only";
 
 import { AsyncLocalStorage } from "node:async_hooks";
+import { headers } from "next/headers";
 import { cache } from "react";
 import type { User } from "@supabase/supabase-js";
+import { isLocalAdminRequest } from "@/lib/admin/local-access";
 import { getSupabaseAuthServerClient } from "@/lib/supabase/auth-server";
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -72,6 +74,10 @@ const routeActor = new AsyncLocalStorage<Actor>();
 async function currentActor(): Promise<Actor | null> {
   const actor = routeActor.getStore();
   if (actor) return actor;
+  if (process.env.NODE_ENV === "development" && isLocalAdminRequest(await headers())) {
+    // Keep the development identity separate from real Supabase accounts and sessions.
+    return { id: "00000000-0000-0000-0000-000000000000", role: "super_admin" };
+  }
   const user = await getCurrentAuthenticatedUser();
   return user && { id: user.id.toLowerCase(), role: roleForUser(user) };
 }

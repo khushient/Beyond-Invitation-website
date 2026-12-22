@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export const GET = withAdminApi(async (request: Request) => {
   try {
-    const result = await listContactEnquiries(new URL(request.url).searchParams.get("cursor"));
+    const result = await listContactEnquiries(new URL(request.url).searchParams);
     return NextResponse.json(result, { headers: contactEnquiryHeaders });
   } catch (error) {
     return NextResponse.json(

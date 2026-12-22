@@ -2,7 +2,13 @@
 
 For the role matrix, Netlify and Supabase setup, transition, daily tasks and owner recovery, see [Admin access setup](ADMIN_ACCESS_SETUP.md).
 
-## Authorization boundaries
+## Local development
+
+Run `npm run dev` and open [the admin workspace](http://localhost:3000/admin). The dev server binds to localhost. Direct loopback requests to admin pages and APIs use a temporary Super Admin identity without signing in. Storefront and account sign-in stay unchanged. Production builds and hosted deployments still require a verified administrator.
+
+Keep the dev server private and use a development database. The dashboard reads and writes the configured Supabase project. The local identity has a zero UUID and no Auth account. Operations that require a real account or a configured owner UUID, including staff role changes, still enforce those database checks.
+
+## Authorization boundaries outside local development
 
 - Every existing admin page invokes `adminPage` on the server. It checks access before creating the protected subtree, including the dynamic blog editor and the server-rendered payment report. Guests go to `/sign-in?next=…`. Authenticated customers receive an Access Denied screen. The page validates the destination through the same helper as the existing password and Google sign-in paths.
 - The admin layout forces dynamic rendering. Middleware refreshes expiring cookies and sets private, no-store headers. Its refresh-only session read never supplies an identity or role. The account page reuses its own verified user when deciding whether to show the dashboard link.

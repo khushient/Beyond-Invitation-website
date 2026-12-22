@@ -1,3 +1,5 @@
+import type { Lead } from "@/lib/enquiry-leads";
+
 export type ContactEnquiry = {
   id: string;
   name: string;
@@ -14,7 +16,10 @@ export type ContactEnquiry = {
   createdAt: string;
 };
 
+export type AdminEnquiry = ContactEnquiry & { lead: Lead };
+
 export type ContactEnquiryPage = {
-  enquiries: ContactEnquiry[];
+  enquiries: AdminEnquiry[];
+  total: number;
   nextCursor: string | null;
 };
