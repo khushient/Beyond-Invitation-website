@@ -21,6 +21,9 @@ import HomeTextAnimation from "@/components/HomeTextAnimation";
 import WeddingBoxesEditorial from "@/components/WeddingBoxesEditorial";
 import CustomerReviewVideo from "@/components/CustomerReviwVideo";
 import PotliBags, { PotliBagsSkeleton } from "@/components/home/PotliBags";
+import NewArrivals, {
+  NewArrivalsSkeleton,
+} from "@/components/home/NewArrivals";
 import LatestStories, {
   LatestStoriesSkeleton,
 } from "@/components/home/LatestStories";
@@ -50,6 +53,12 @@ export default async function HomePage() {
         <div data-no-text-motion>
           <Suspense fallback={<PotliBagsSkeleton />}>
             <PotliBags />
+          </Suspense>
+        </div>
+
+        <div data-no-text-motion>
+          <Suspense fallback={<NewArrivalsSkeleton />}>
+            <NewArrivals />
           </Suspense>
         </div>
 

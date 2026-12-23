@@ -107,11 +107,12 @@ export async function readStorefrontRows(
   options: {
     slug?: string;
     slugs?: string[];
+    ids?: string[];
     offset?: number;
     limit?: number;
   } = {},
 ): Promise<StorefrontRow[] | null> {
-  if (options.slugs?.length === 0) return [];
+  if (options.slugs?.length === 0 || options.ids?.length === 0) return [];
   const resource = "v_storefront_products";
   if ((unavailableUntil.get(resource) ?? 0) > Date.now()) return null;
   let query = getSupabaseServerClient()
@@ -132,6 +133,7 @@ export async function readStorefrontRows(
   }
   if (options.slug !== undefined) query = query.eq("slug", options.slug);
   if (options.slugs !== undefined) query = query.in("slug", options.slugs);
+  if (options.ids !== undefined) query = query.in("id", options.ids);
   const offset = options.offset ?? 0;
   const { data, error } = await query
     .order("updated_at", { ascending: false })

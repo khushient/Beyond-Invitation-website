@@ -11,12 +11,13 @@ function row(slug, media = {}) {
   };
 }
 
-function catalog(client, storefront = {}) {
+function catalog(client, storefront = {}, admin, envelopes = []) {
   return load("lib/catalog.ts", {
     "react": { cache: fn => fn },
     "next/cache": { unstable_cache: fn => fn },
     "@/lib/supabase/server": { getSupabaseServerClient: () => client },
-    "@/lib/shagun-envelope-products": { readShagunEnvelopeRows: async () => [] },
+    "@/lib/supabase/admin": { getSupabaseAdminClient: () => admin },
+    "@/lib/shagun-envelope-products": { readShagunEnvelopeRows: async () => envelopes },
     "@/lib/catalog-pricing": { applyCatalogDetails: async rows => rows },
     "@/lib/storefront-data": {
       readStorefrontRows: async () => null,
@@ -142,6 +143,61 @@ test("optimized row queries filter photos and classification before ranges and i
   assert.deepEqual(await readStorefrontRows({ slug: "missing-0", limit: 1 }), []);
   assert.deepEqual(await readStorefrontRows({ slug: "unclassified-0", limit: 1 }), []);
   assert.deepEqual((await readStorefrontRows({ slugs: ["missing-0", "unclassified-0", "photo-0"], limit: 2 })).map(product => product.slug), ["photo-0"]);
+});
+
+const uploadUrl = key => `https://example.test/storage/v1/object/public/item_images/${key}`;
+function uploadStorage(...pages) {
+  const bucket = {
+    getPublicUrl(key) { return { data: { publicUrl: uploadUrl(key) } }; },
+    async listV2({ sortBy, cursor, with_delimiter }) {
+      assert.deepEqual(sortBy, { column: "created_at", order: "desc" });
+      assert.equal(with_delimiter, false);
+      const index = Number(cursor ?? 0);
+      const objects = pages[index].map(name => ({ name }));
+      return { data: { objects, hasNext: index + 1 < pages.length, nextCursor: String(index + 1) } };
+    },
+  };
+  return { storage: { from(name) { assert.equal(name, "item_images"); return bucket; } } };
+}
+
+for (const optimized of [true, false]) {
+  test(`new arrivals follow actual upload order across pages and stop at ten products (optimized: ${optimized})`, async () => {
+    const dashboardId = "00000000-0000-4000-8000-000000000001";
+    const dashboardPhoto = `dashboard/company/${dashboardId}/new.webp`;
+    const envelopePhoto = "gallery/G206_17/cover.png";
+    const otherPhotos = photographed.map(p => `gallery/${p.slug}/cover.jpg`);
+    const envelope = row("g206-17", {
+      subject: null, item_category: "", image_url: uploadUrl(envelopePhoto),
+    });
+    const rows = [
+      ...photographed.map((p, i) => ({ ...p, image_url: uploadUrl(otherPhotos[i]) })).reverse(),
+      row("copy", { image_url: uploadUrl(otherPhotos[0]), has_photo: true, created_at: "2026-12-22" }),
+      row("edit", { image_url: "/old.jpg", has_photo: true, updated_at: "2026-12-23" }),
+      row("unclassified", { subject: "", subject_key: "", image_url: uploadUrl("gallery/unclassified/a.jpg"), has_photo: true }),
+      row("644", { id: dashboardId, price: null, images: ["/cover.jpg", uploadUrl(dashboardPhoto)], has_photo: true }),
+    ];
+    const storage = uploadStorage(
+      ["gallery/unpublished/a.jpg", "gallery/unclassified/a.jpg", "gallery/edit/deleted.jpg",
+        "gallery/copy/removed.jpg", envelopePhoto, dashboardPhoto, otherPhotos[0]],
+      [otherPhotos[0], ...otherPhotos.slice(1)],
+    );
+    const client = clientFor(rows);
+    const { fetchNewArrivals } = catalog(client, optimized ? storefront(client) : {}, storage, [envelope]);
+    const products = await fetchNewArrivals();
+    assert.deepEqual(products.map(p => p.slug), [
+      "g206-17", "644", ...photographed.slice(0, 8).map(p => p.slug),
+    ]);
+    assert.deepEqual(products[1].images, ["/cover.jpg"]);
+    assert.equal(products[1].price, 0);
+  });
+}
+
+test("new arrivals ignore thumbnails, videos and files no longer in the gallery", async () => {
+  const files = ["thumb/thumb/a.jpg", "gallery/video/a.mp4", "gallery/deleted/a.jpg", "gallery/card/main.jpg"];
+  const client = clientFor(["thumb", "video", "deleted", "card"].map((slug, i) =>
+    row(slug, { images: [i === 2 ? "/old.jpg" : uploadUrl(files[i])], has_photo: true })));
+  const { fetchNewArrivals } = catalog(client, storefront(client), uploadStorage(files));
+  assert.deepEqual((await fetchNewArrivals()).map(p => p.slug), ["card"]);
 });
 
 for (const scope of [{}, { p_wedding_collection: true, p_subjects: ["common", ""] }]) {

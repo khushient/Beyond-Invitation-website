@@ -5,6 +5,8 @@ import { unstable_cache } from "next/cache";
 import DOMPurify from "isomorphic-dompurify";
 import type { Product, ProductCategory } from "@/types";
 import { catalogProductName } from "@/lib/product-name";
+import { getProductCardImages } from "@/lib/product-card-media";
+import { recentProductPhotoBatches } from "@/lib/product-photo-uploads";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { applyCatalogDetails } from "@/lib/catalog-pricing";
 import { SHAGUN_WEB_CATEGORY } from "@/lib/catalog-browse-options";
@@ -300,29 +302,92 @@ const readCatalogProductBySlug = unstable_cache(
   { revalidate: 60, tags: ["catalogue"] },
 );
 
-// Curated collections share one bounded catalogue read rather than one request
-// per product. Only base prices enter the persistent cache.
-const readCatalogProductsBySlugs = unstable_cache(
-  async (slugs: string[]): Promise<CatalogProduct[]> => {
-    const optimized = await readStorefrontRows({ slugs, limit: slugs.length });
-    if (optimized !== null) return optimized.map(mapCatalogRowToProduct);
+// Resolve a batch through the same public views for curated and recent products.
+async function readCatalogSelection(
+  field: "slug" | "id",
+  values: string[],
+): Promise<CatalogProduct[]> {
+  if (!values.length) return [];
+  const optimized = await readStorefrontRows({
+    ...(field === "slug" ? { slugs: values } : { ids: values }),
+    limit: values.length,
+  });
+  if (optimized !== null) return optimized.map(mapCatalogRowToProduct);
 
-    const { data, error } = await getSupabaseServerClient()
-      .from("v_web_products")
-      .select("*")
-      .in("slug", slugs)
-      .limit(slugs.length)
-      .returns<WebProductRow[]>();
-    if (error)
-      throw new Error(`Product catalogue unavailable: ${error.message}`);
-    return resolveCatalogProducts(data ?? []);
-  },
+  const { data, error } = await getSupabaseServerClient()
+    .from("v_web_products")
+    .select("*")
+    .in(field, values)
+    .limit(values.length)
+    .returns<WebProductRow[]>();
+  if (error) throw new Error(`Product catalogue unavailable: ${error.message}`);
+  return resolveCatalogProducts(data ?? []);
+}
+
+const readCatalogProductsBySlugs = unstable_cache(
+  async (slugs: string[]) => readCatalogSelection("slug", slugs),
   [
     "catalogProductsBySlugs-v4-classified",
     HIDDEN_STOREFRONT_SUBJECTS.join("|"),
   ],
   { revalidate: 60, tags: ["catalogue"] },
 );
+
+export const NEW_ARRIVALS_LIMIT = 10;
+
+// An item can be created months before its photos are uploaded. A price edit
+// or a new reference to an old photo must not promote it to New Arrivals.
+const readNewArrivals = unstable_cache(
+  async (): Promise<CatalogProduct[]> => {
+    const arrivals = new Map<string, CatalogProduct>();
+    let envelopes: CatalogProduct[] | undefined;
+
+    for await (const uploads of recentProductPhotoBatches()) {
+      const owners = { slug: new Set<string>(), id: new Set<string>() };
+      for (const upload of uploads) owners[upload.field].add(upload.owner);
+      const [gallery, dashboard] = await Promise.all([
+        readCatalogSelection("slug", [...owners.slug]),
+        readCatalogSelection("id", [...owners.id]),
+      ]);
+      const bySlug = new Map(gallery.map((p) => [p.slug, p]));
+      const byId = new Map(dashboard.map((p) => [p.catalogId, p]));
+      if (bySlug.size < owners.slug.size || byId.size < owners.id.size) {
+        envelopes ??= await fetchShagunEnvelopesBase();
+        for (const product of envelopes) {
+          if (!bySlug.has(product.slug)) bySlug.set(product.slug, product);
+          if (!byId.has(product.catalogId))
+            byId.set(product.catalogId, product);
+        }
+      }
+
+      for (const { field, owner, url } of uploads) {
+        const product = (field === "slug" ? bySlug : byId).get(owner);
+        if (!product?.slug || arrivals.has(product.slug)) continue;
+        // Unlinked and deleted uploads can still exist in storage. Keep the
+        // catalogue cover even if a later gallery photo determined the order.
+        const photos = getProductCardImages(product.images);
+        if (!photos.some((photo) => photo.split(/[?#]/)[0] === url)) continue;
+        arrivals.set(product.slug, {
+          ...product,
+          images: [photos[0]],
+          videos: [],
+        });
+        if (arrivals.size === NEW_ARRIVALS_LIMIT) return [...arrivals.values()];
+      }
+    }
+    return [...arrivals.values()];
+  },
+  [
+    "new-arrivals-photo-uploads-v2",
+    String(NEW_ARRIVALS_LIMIT),
+    HIDDEN_STOREFRONT_SUBJECTS.join("|"),
+  ],
+  { revalidate: 60, tags: ["catalogue"] },
+);
+
+export async function fetchNewArrivals(): Promise<CatalogProduct[]> {
+  return applyResellerPricingToProducts(await readNewArrivals());
+}
 
 // The optimized reader filters before pagination. The legacy path resolves
 // prices, photos and paused subjects before slicing.
